@@ -1,3 +1,17 @@
+## Úsporný režim odkladá skutočný prebytok — 20. 11. 2026
+
+Pôvodné nastavenie nulového odkladania sa nemení. Až úsporný krok (−10 % radostí), úsporný režim alebo turbo na konci mesiaca po všetkých platbách odložia skutočný prebytok. Na účte zostáva 100 € plus krytie celého nesplateného herného úveru, aby sa nesporilo z ešte dlžných peňazí. Iba zvyšok sa štandardne delí 90 % rezerva / 10 % budúcnosť. Vlastná voľba presmerovania má prednosť; nové vklady nad limit šiestich mesiacov plánovaných výdavkov idú na budúcnosť. Pri nulových výdavkoch sa nepočíta limit mesiacov, delenie zostáva 90/10. Negatívny ani malý kladný zostatok nevytvára presun.
+
+Presuny majú vlastné označenie v denníku, nie sú novým príjmom ani spotrebou. Menia sa až skutočne ušetrené peniaze, vzniknutý deficit a pôvodné budúce úspory sa neprepisujú. Mesačný panel ukáže odložené sumy, ich stav sa prejaví aj v grafoch a ročnom výsledku. Bonus rezervy sa počíta z nových skutočných zostatkov; budúcnosť nemá modelový výnos. Opačný prípad plnej rezervy sa môže otvoriť aj pri nulovom pôvodnom vklade, keď rezervu naplnili úspory; percentuálny náhľad je vtedy označený ako odhad podľa prebytku posledného mesiaca.
+
+Overenie: syntax a 122 testov vrátane nulového odkladania pred režimom, presného delenia skutočného prebytku, súladu celkových peňazí, posledného dňa mesiaca, mínusu, ochrany nesplatených pôžičiek, vlastnej voľby percent a zachovania starých úspor. Vizuálnu kontrolu si používateľ prevzal.
+
+## Skorší úsporný režim — 20. 11. 2026
+
+Úsporný režim sa spustí po dvoch po sebe idúcich mesačných koncoch s dostupným zostatkom účtu a rezervy pod nulou, aj pri mínuse jedného centa. Nulový alebo kladný koniec sériu preruší. Hranica −1 000 € je odstránená z detekcie, potvrdenia aj textu okna. Úsporné opatrenia a ďalšia ponuka turba po aspoň troch mesiacoch úsporného režimu zostávajú nezmenené. Nové úroky sa nepripočítavajú.
+
+Overenie: syntax a 118 testov vrátane centového mínusu, nulovej hranice, prerušenej série a skoršej ponuky v priechode rokom. Vizuálnu kontrolu si používateľ prevzal.
+
 ## Mini grafy rezervy a budúcnosti v ročnom zhodnotení — 20. 11. 2026
 
 Riadky rezervy a budúcnosti v modrom porovnaní majú malé grafy aktuálneho roka: úvodný zostatok a 12 skutočných mesačných koncov vrátane bankového bonusu. Bez mriežky, číselných osí a ďalšieho vysvetľovania, iba január/december. Na desktope sú pri konečnej sume, na mobile pod ňou. Účet graf nemá. Pri porovnávaní pokusov graf stále ukazuje priebeh práve zobrazeného roka, nie rozdiel medzi pokusmi. Každý graf má vlastnú mierku zahŕňajúcu nulu, presné hodnoty zostávajú v tabuľke a prístupný popis pomenúva začiatok, koniec aj smer. Účtovanie sa nemení. Kontrola syntaxe a existujúce kontroly priechodu vrátane dvoch správnych grafov prešli; vizuálnu kontrolu si používateľ prevzal.

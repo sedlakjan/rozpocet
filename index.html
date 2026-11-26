@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="journey.css">
   <link rel="stylesheet" href="flow.css">
   <link rel="stylesheet" href="year-journey.css">
+  <link rel="stylesheet" href="money-amulet.css">
   <script src="engine.js" defer></script>
   <script src="events.js" defer></script>
   <script src="year-engine.js" defer></script>
@@ -29,14 +30,19 @@
   <script src="year-motion.js" defer></script>
   <script src="year-choices.js" defer></script>
   <script src="simulation-sound.js" defer></script>
+  <script src="money-amulet.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#journey">Preskočiť na obsah</a>
   <div class="shell">
     <header class="topbar">
-      <button class="brand" data-action="home" aria-label="5PEŇAZÍ · úvod"><img src="assets/5penazi-nbs.png" alt="5PEŇAZÍ · NBS" width="226" height="28"></button>
+      <button class="brand" data-action="home" aria-label="5PEŇAZÍ · úvod">
+        <img class="brand-mark-blue" src="assets/5penazi-tag-blue.png" alt="" width="500" height="188">
+        <img class="brand-mark-white" src="assets/5penazi-tag-white.png" alt="" width="500" height="188">
+      </button>
       <span class="brand-divider"></span><span class="product-name">Rozpočet naživo</span>
+      <span id="topbar-amulet" class="topbar-amulet" aria-live="polite" hidden></span>
     </header>
     <main id="journey"></main>
     <nav id="screen-navigation" aria-label="Prejdené obrazovky"></nav>

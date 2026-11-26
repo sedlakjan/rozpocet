@@ -55,6 +55,114 @@ test('plná rezerva sa riadi výdavkami, nepýta sa pri dlhu, nule ani bez ďal�
  const chosen=C.directReserve(run,snapshot,50,p.monthlyExpenses);assert.equal(C.reserveMonth(p,chosen),-1);assert.equal(C.reset(chosen).reservePlan,undefined);
 });
 
+test('nízka rezerva pri vysokých vkladoch na budúcnosť ponúkne dočasné presmerovanie',()=>{
+ const b=empty();
+ b.income=[{name:'Mzda',amount:2000}];
+ b.fixed=[{name:'Bývanie',amount:1000}];
+ b.initial.reserve=2800;
+ b.saving=[{name:'Rezerva',amount:50}];
+ b.goals=[{name:'Budúcnosť',amount:400}];
+ const run={year:2027,events:[]},before=Y.simulate(b,run);
+ const snapshot=before.days.find(d=>d.date==='2027-02-28');
+ const amulet=require('../money-amulet');
+ assert.equal(before.futureFocusDate,snapshot.date);
+ assert.equal(before.reserveMinimum,10000);
+ assert.equal(C.timeline(before,run,1).at(-1).checkpoint.kind,'reserve-review');
+ assert.equal(amulet.atDate(80,run,snapshot.date,[],before.futureFocusDate).id,'future');
+ const declined=C.reviewReserve(run,snapshot,false,before);
+ assert.equal(amulet.atDate(80,declined,snapshot.date,[],before.futureFocusDate).id,'future');
+ assert.equal(C.timeline(before,declined,1).at(-1).checkpoint,undefined);
+ assert.deepEqual(Y.simulate(b,declined).ledger,before.ledger);
+ const accepted=C.reviewReserve(run,snapshot,true,before);
+ assert.equal(amulet.atDate(80,accepted,snapshot.date,[],before.futureFocusDate).id,'later');
+ const after=Y.simulate(b,accepted),march=after.days.find(d=>d.date==='2027-03-31');
+ assert.deepEqual(after.ledger.filter(e=>e.date<=snapshot.date),before.ledger.filter(e=>e.date<=snapshot.date));
+ assert.equal(march.reserve,300000);
+ assert.equal(march.future-snapshot.future,35000);
+ assert.equal(after.days.find(d=>d.date==='2027-04-30').future-march.future,40000);
+ assert.equal(C.reset(accepted).reserveReview,undefined);
+ b.saving[0].amount=100;
+ assert.equal(Y.simulate(b,run).futureFocusDate,null);
+});
+
+test('dobrovoľné uskromnenie odkladá ušetrené peniaze od ďalšieho mesiaca',()=>{
+ const b=empty();
+ b.income=[{name:'Mzda',amount:1500}];
+ b.fixed=[{name:'Bývanie',amount:1000}];
+ b.consumption=[{id:'leisure',name:'Voľný čas',amount:200}];
+ b.saving=[{name:'Rezerva',amount:300}];
+ b.initial={checking:100,reserve:6000,future:0};
+ const run={year:2027,events:[]},before=Y.simulate(b,run);
+ const snapshot=before.days.find(day=>day.date==='2027-02-28');
+ const chosen=C.directReserve(run,snapshot,0,before.monthlyExpenses,b);
+ const after=Y.simulate(b,chosen);
+ assert.equal(chosen.reservePlan.cutJoy,true);
+ assert.deepEqual(after.ledger.filter(e=>e.date<=snapshot.date),before.ledger.filter(e=>e.date<=snapshot.date));
+ const march=after.ledger.filter(e=>e.date.startsWith('2027-03'));
+ assert.equal(march.filter(e=>e.categoryId==='leisure').reduce((total,e)=>total-e.amount,0),18000);
+ assert.equal(after.surplusReserve,2000);
+ assert.equal(after.surplusFuture,18000);
+ assert.equal(after.final.reserve-after.reserveBonus,720000);
+ assert.equal(after.final.checking,10000);
+});
+
+test('amulet reaguje na sériu troch výrazných prekročení plánu radostí',()=>{
+ const b=empty();
+ b.income=[{name:'Mzda',amount:1500}];
+ b.consumption=[{id:'leisure',name:'Voľný čas',amount:100}];
+ const events=[
+  {date:'2027-01-10',type:'deviation',amount:20},
+  {date:'2027-02-10',type:'life',amount:500},
+  {date:'2027-03-10',type:'deviation',amount:60},
+  {date:'2027-04-10',type:'deviation',amount:50},
+  {date:'2027-05-10',type:'deviation',amount:50}
+ ];
+ const run={year:2027,events},projection=Y.simulate(b,run);
+ const amulet=require('../money-amulet');
+ assert.deepEqual(projection.spendingShifts,['2027-05-31']);
+ assert.equal(amulet.atDate(50,run,'2027-05-30',projection.spendingShifts).id,'split');
+ assert.equal(amulet.atDate(50,run,'2027-05-31',projection.spendingShifts).id,'strong-today');
+ b.fixed=[{name:'Bývanie',amount:1200}];
+ assert.deepEqual(Y.simulate(b,run).spendingShifts,[]);
+});
+
+test('preplatok sa pripíše raz a podľa zvolenej možnosti sa minie, odloží alebo zostane na účte',()=>{
+ const b=empty();
+ const run=C.prepare({year:2027,events:[]},{withTaxRefund:true}),before=Y.simulate(b,run);
+ const refund=C.timeline(before,run,3).find(point=>point.checkpoint?.kind==='tax-refund');
+ assert.equal(refund.date,'2027-04-12');
+ assert.equal(refund.checking,5000);
+ for(const [choice,checking,future,life] of [['keep',5000,0,0],['spend',0,0,5000],['save',0,5000,0]]){
+  const chosen=C.chooseTaxRefund(run,refund,choice),after=Y.simulate(b,chosen);
+  assert.equal(after.ledger.filter(entry=>entry.taxRefund).length,1);
+  assert.equal(after.extra,5000);
+  assert.equal(after.life,life);
+  assert.equal(after.final.checking,checking);
+  assert.equal(after.final.future,future);
+  assert.equal(C.timeline(after,chosen,3).some(point=>point.checkpoint?.kind==='tax-refund'),false);
+ }
+ assert.equal(C.chooseTaxRefund(run,{...refund,checking:4999},'save'),run);
+ assert.equal(Y.simulate(b,run,{plan:true}).extra,0);
+ assert.equal(C.finish(run).taxRefund.decision,'keep');
+ assert.equal(C.reset(run).taxRefund,undefined);
+});
+
+test('preplatok, nákup a rozhodnutie v mínuse tvoria jednu sériu pre odznak',()=>{
+ const amulet=require('../money-amulet');
+ for(const [buy,rescue,direction,start,end] of [[true,'loan','spend',80,'today'],[false,'cut','save',30,'later']]){
+  const event={id:'test-choice',date:'2027-05-10',type:'choice',amount:0,decision:'pending'};
+  let run=C.prepare({year:2027,events:[event]},{withTaxRefund:true});
+  run=C.rescue(run,rescue,{date:'2027-03-01',checking:-100,reserve:0});
+  run=C.chooseTaxRefund(run,{date:'2027-04-12',checking:5000},direction);
+  const chosen=C.purchase(run,event.id,buy,{date:event.date,checking:10000,reserve:0});
+  assert.equal(amulet.atDate(start,chosen,'2027-05-09').id,amulet.initial(start).id);
+  assert.equal(amulet.atDate(start,chosen,event.date).id,end);
+  const contrary=C.purchase(run,event.id,!buy,{date:event.date,checking:10000,reserve:0});
+  assert.equal(amulet.atDate(start,contrary,event.date).id,amulet.initial(start).id);
+  assert.equal(amulet.atDate(start,{...chosen,rescue:{kind:'none',date:'2027-03-01'}},event.date).id,amulet.initial(start).id);
+ }
+});
+
 test('presmerovanie mení iba ďalšie vklady a limit šiestich mesiacov presúva iba nové peniaze',()=>{
  const b=empty();b.income=[{name:'Mzda',amount:2000}];b.fixed=[{name:'Bývanie',amount:1000}];b.saving=[{name:'Rezerva',amount:1000}];b.initial.reserve=3000;
  const run={year:2027,events:[]},before=Y.simulate(b,run),snapshot=before.days.find(d=>d.date==='2027-02-28');
@@ -128,21 +236,23 @@ test('časová os zastaví pred nerozhodnutým nákupom a pri prvom mínuse; dok
  assert.equal(finished.events.filter(e=>e.decision==='pending').length,0);assert.equal(C.timeline(result,finished,1).filter(p=>p.checkpoint).length,0);
 });
 
-test('kríza vyžaduje tri po sebe idúce mesačné konce pod mínus tisíc, prerušenie sériu zruší',()=>{
+test('kríza vyžaduje dva po sebe idúce záporné mesačné konce aj pri jednom cente, nula sériu zruší',()=>{
  const projection=values=>({days:values.map((available,month)=>({month,available}))});
- assert.equal(C.crisisMonth(projection([-100000,-100000,-100000]),{}),2);
- assert.equal(C.crisisMonth(projection([-100001,0,-100001,-100001,-99999,-100001,-100001,-100001]),{}),7);
+ assert.equal(C.crisisMonth(projection([-1,-1]),{}),1);
+ assert.equal(C.crisisMonth(projection([-1,0,-1,1,-1,-2]),{}),5);
+ assert.equal(C.crisisMonth(projection([-100000,-100000,-100000]),{}),1);
  assert.equal(C.crisisMonth(projection(Array(12).fill(200000)),{}),-1);
- assert.equal(C.crisisMonth(projection(Array(12).fill(-99999)),{}),-1);
+ assert.equal(C.crisisMonth(projection([0,0,0]),{}),-1);assert.equal(C.crisisMonth(projection([-99999]),{}),-1);
+ const run={year:2027,events:[]};assert.notEqual(C.activateCrisis(run,{date:'2027-02-28',available:-1}),run);assert.equal(C.activateCrisis(run,{date:'2027-02-28',available:0}),run);
  assert.equal(C.crisisMonth(projection(Array(12).fill(-200000)),{crisis:{date:'2027-03-31'}}),-1);
 });
 
 test('úsporný režim nemení minulé mínus, zníži len budúce radosti a zastaví nákupy navyše',()=>{
  const b=empty();b.initial.checking=-2000;b.consumption=[{id:'food',name:'Potraviny',amount:100},{id:'outside',name:'Jedlo vonku',amount:100},{id:'leisure',name:'Voľný čas',amount:100}];
  const run={year:2027,interactive:true,rescue:{kind:'none'},events:[{id:'auto',date:'2027-04-14',type:'deviation',name:'Nákup',amount:100},{id:'pick',date:'2027-05-14',type:'choice',decision:'pending',amount:0},{id:'life',date:'2027-06-14',type:'life',name:'Oprava',amount:500}]};
- const p=Y.simulate(b,run),points=C.timeline(p,run,2),checkpoint=points.at(-1);assert.equal(checkpoint.checkpoint.kind,'crisis');assert.equal(checkpoint.date,'2027-03-31');
+ const p=Y.simulate(b,run),points=C.timeline(p,run,1),checkpoint=points.at(-1);assert.equal(checkpoint.checkpoint.kind,'crisis');assert.equal(checkpoint.date,'2027-02-28');
  const updated=C.activateCrisis(run,{...checkpoint,available:checkpoint.checking+checkpoint.reserve}),after=Y.simulate(b,updated);
- assert.deepEqual(after.ledger.filter(e=>e.date<='2027-03-31'),p.ledger.filter(e=>e.date<='2027-03-31'));
+ assert.deepEqual(after.ledger.filter(e=>e.date<='2027-02-28'),p.ledger.filter(e=>e.date<='2027-02-28'));
  for(const [id,total] of [['food',10000],['outside',3000],['leisure',3000]])assert.equal(-after.ledger.filter(e=>e.type==='daily'&&e.categoryId===id&&e.date.startsWith('2027-04')).reduce((n,e)=>n+e.amount,0),total);
  assert.equal(after.ledger.find(e=>e.eventId==='auto').amount,0);assert.equal(after.ledger.find(e=>e.eventId==='life').amount,-50000);
  assert.equal(updated.events.find(e=>e.id==='pick').decision,'pending');
@@ -150,7 +260,7 @@ test('úsporný režim nemení minulé mínus, zníži len budúce radosti a zas
  assert.equal(C.purchase(updated,'pick',true,temptation),updated);
  const declined=C.purchase(updated,'pick',false,temptation);assert.equal(declined.events.find(e=>e.id==='pick').decision,'declined');assert.equal(Y.simulate(b,declined).final.available,after.final.available);
  assert.deepEqual(C.crisisPlan(b,run),{before:20000,after:6000});assert.ok(after.final.available>p.final.available);assert.ok(after.final.available<0);
- const finished=C.finish(run,p);assert.equal(finished.crisis.date,'2027-03-31');assert.equal(C.reset(updated).crisis,undefined);
+ const finished=C.finish(run,p);assert.equal(finished.crisis.date,'2027-02-28');assert.equal(C.reset(updated).crisis,undefined);
 });
 
 test('turbo sa ponúkne až po troch ukončených mesiacoch úsporného režimu a iba pri mínuse',()=>{

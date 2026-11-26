@@ -13,13 +13,20 @@
     if(entry.type==='extraIncome'||entry.date!==month+'-01')income+=entry.amount;
     continue;
    }
-   if(entry.type==='covered'||entry.type==='insured'){
-    covered++;coveredItems.push({name:entry.name,reason:entry.type==='insured'?'Kryté poistením':'Už zahrnuté v mesačnom pláne'});continue;
+   if(entry.type==='covered'||(entry.type==='insured'&&entry.amount===0)){
+    covered++;coveredItems.push(entry.type==='insured'
+     ?{name:entry.name,damageAmount:entry.damageAmount,insuredAmount:entry.insuredAmount,deductible:0}
+     :{name:entry.name,reason:'Už zahrnuté v mesačnom pláne'});continue;
    }
    if(entry.amount>=0)continue;
    spent-=entry.amount;
    const key=entry.categoryId?'category:'+entry.categoryId:'event:'+(entry.eventId||entry.name);
-   const row=rows.get(key)||{key,name:entry.name,icon:entry.icon||'basket',amount:0,extra:['life','temptation','deviation'].includes(entry.type),lastDate:entry.date};
+   const row=rows.get(key)||{key,name:entry.purchase?entry.categoryName:entry.name,icon:entry.icon||'basket',amount:0,extra:['life','temptation','deviation'].includes(entry.type),lastDate:entry.date};
+   if(entry.type==='insured')row.claim={damageAmount:entry.damageAmount,insuredAmount:entry.insuredAmount,deductible:-entry.amount};
+   if(entry.purchase){
+    row.items??=[];
+    row.items.push({name:entry.name,date:entry.date,amount:-entry.amount});
+   }
    row.amount-=entry.amount;row.lastDate=entry.date;rows.set(key,row);
   }
   return {rows:[...rows.values()],spent,income,covered,coveredItems,transfers};

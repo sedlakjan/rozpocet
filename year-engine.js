@@ -3,9 +3,41 @@
   const E=typeof module!=='undefined'?require('./engine.js'):root.BudgetEngine;
   const C=typeof module!=='undefined'?require('./events.js'):root.BudgetEvents;
   const sum=rows=>rows.reduce((n,r)=>n+E.cents(r.amount),0);
+  const isJoy=row=>['outside','clothes','leisure'].includes(row.id);
+  const joyCut=amount=>amount-Math.round(amount*.9);
+  const monthlyJoyCut=b=>b.consumption.filter(isJoy).reduce((total,row)=>total+joyCut(E.cents(row.amount)),0);
   function defaults(){return {initial:{checking:0,reserve:1000,future:300},income:[{id:'salary',name:'Mzda',amount:1200}],insurance:[{id:'household',name:'Poistenie domácnosti',amount:0},{id:'car',name:'Poistenie auta',amount:0}],fixed:[{id:'housing',name:'Bývanie a energie',amount:400},{id:'loans',name:'Splátky',amount:0},{id:'phone',name:'Telefón / internet',amount:40},{id:'subscription',name:'Predplatné',amount:15}],consumption:[{id:'food',name:'Potraviny',amount:280},{id:'transport',name:'Doprava',amount:70},{id:'outside',name:'Jedlo vonku',amount:60},{id:'leisure',name:'Voľný čas',amount:70},{id:'clothes',name:'Oblečenie',amount:40}],saving:[{id:'reserve',name:'Do rezervy',amount:100}],goals:[{id:'holiday',name:'Dovolenka',amount:80}],irregular:[],known:[]};}
   const categoryIcons={housing:'home',loans:'coins',phone:'phone',subscription:'play',food:'basket',transport:'bus',outside:'cup',leisure:'star',clothes:'shirt',household:'shield',car:'carShield'};
   const categoryIcon=row=>categoryIcons[row.id]||'other';
+  // Day, example purchase, relative share, and minimum monthly budget for the slot.
+  const januarySlots={
+    food:[[3,'Týždenný nákup potravín',19,0,100],[10,'Týždenný nákup potravín',21,35,100],[17,'Týždenný nákup potravín',20,55,100],[24,'Týždenný nákup potravín',22,75,100],
+      [5,'Pečivo a ovocie',4,135,25],[12,'Mliečne výrobky a zelenina',5,165,35],[19,'Pečivo a ovocie',4,195,25],[26,'Doplnenie potravín',5,225,40]],
+    outside:[[9,'Obed vonku',16,0,45],[2,'Káva',4,15,8],[14,'Káva a koláč',8,25,15],[21,'Obed vonku',14,35,45],[29,'Káva a koláč',7,50,15],[16,'Obedové menu',12,60,35],[8,'Jedlo so sebou',12,85,40],[24,'Večera vonku',24,115,85]],
+    transport:[[4,'Cestovný lístok',21,0,65],[11,'Lístky na dopravu',6,20,30],[25,'Doprava cez víkend',8,35,40]],
+    clothes:[[15,'Nákup oblečenia',2,0,105],[27,'Doplnenie šatníka',1,105,105]],
+    leisure:[[13,'Kino',11,0,40],[20,'Kniha',13,22,45],[8,'Bazén',8,34,35],[28,'Vstupenky',18,50,90],[21,'Víkendový výlet',27,95,140],[29,'Kultúrne podujatie',20,160,110]]
+  };
+  function januaryPurchases(rows){
+    const days=Array.from({length:32},()=>[]);
+    for(const row of rows){
+      const total=E.cents(row.amount);
+      if(total<=0)continue;
+      const slots=januarySlots[row.id]?.filter(slot=>total>=slot[3]*100)||[[18,row.name,1,0]];
+      const weights=slots.reduce((sum,slot)=>sum+slot[2],0);
+      let cumulativeWeight=0,allocated=0,remainder=0;
+      for(const [day,name,weight,,limit=Infinity] of slots){
+        cumulativeWeight+=weight;
+        const target=cumulativeWeight===weights?total:Math.min(total,Math.round(total*cumulativeWeight/weights/100)*100);
+        const amount=Math.min(target-allocated,limit*100);
+        if(amount)days[day].push({row,name,amount});
+        remainder+=target-allocated-amount;
+        allocated=target;
+      }
+      if(remainder)days[30].push({row,name:`${row.name} – ďalšie platby spolu`,amount:remainder});
+    }
+    return days;
+  }
   function totals(b){const income=sum(b.income),expenses=sum(b.fixed)+sum(b.consumption)+sum(b.insurance||[]),saving=sum(b.saving)+sum(b.goals);return {income,expenses,saving,left:income-expenses-saving};}
   function reserveAllocation(b,settings,balances,share=settings?.share||0,planned=sum(b.saving)){
     const base=settings?.expenseBase??totals(b).expenses,cap=base>0?base*6:Infinity;
@@ -66,6 +98,18 @@
     const cut=date=>rescue?.kind==='cut'&&date>rescue.date;
     const crisis=date=>!plan&&run.crisis&&date>run.crisis.date;
     const turbo=date=>!plan&&run.turbo?.enabled&&date>run.turbo.date;
+    const voluntaryCutDate=run.joyReview?.accepted?run.joyReview.date:run.reservePlan?.cutJoy?run.reservePlan.date:null;
+    const reserveCut=date=>!plan&&voluntaryCutDate&&date>voluntaryCutDate;
+    const {income:monthlyIncome,expenses:monthlyExpenses}=totals(b);
+    const january=januaryPurchases(b.consumption);
+    const joyFactor=date=>turbo(date)?0:crisis(date)?.3:cut(date)||reserveCut(date)?.9:1;
+    const plannedJoy=sum(b.consumption.filter(isJoy)),joyCategories=new Set(b.consumption.filter(isJoy).map(row=>row.id));
+    const meaningfulOverspend=Math.max(Math.ceil(plannedJoy/2),Math.ceil(monthlyExpenses/20));
+    const overspendingThreshold=plannedJoy+meaningfulOverspend;
+    const spendingShifts=[];
+    let monthJoy=0,overspendingStreak=0;
+    const reserveMinimum=Math.ceil(monthlyIncome/20),futureMinimum=Math.ceil(monthlyIncome/10),reserveTarget=monthlyExpenses*3;
+    let futureFocusDate=null,futureFocusStreak=0,monthReserve=0,monthFuture=0;
     const record=(date,type,name,amount,extra={})=>{
       const e={date,type,name,amount,...extra,checking,reserve,future,available:checking+reserve,debtRemaining};ledger.push(e);
       if(e.available<lowest.available)lowest={available:e.available,date};if(e.available<0&&!firstDeficit)firstDeficit=date;
@@ -93,26 +137,54 @@
         }else for(const r of b.saving)transfer(date,r.name,E.cents(r.amount),'reserve');
       }
       if(d===12)for(const r of b.irregular.filter(r=>r.month===m))if(r.amount){checking+=E.cents(r.amount);record(date,'income',r.name,E.cents(r.amount),{icon:'gift',text:'Vopred zadaný nepravidelný príjem.'});}
+      if(!plan&&run.taxRefund?.date===date){
+        const {amount,decision}=run.taxRefund;
+        checking+=amount;
+        record(date,'extraIncome','Preplatok na dani',amount,{icon:'euro',taxRefund:true});
+        if(decision==='spend')expense(date,'Nákup z daňového preplatku',amount,'temptation',{icon:'gift'});
+        if(decision==='save')transfer(date,'Daňový preplatok na budúcnosť',amount,'future');
+      }
       if(d===6)for(const r of [...b.fixed,...(b.insurance||[])])if(r.amount)expense(date,r.name,E.cents(r.amount),'expense',{icon:categoryIcon(r),categoryId:r.id,categoryName:categoryIcons[r.id]?r.name:'Iné navyše',text:'Pravidelný výdavok zo zadaného rozpočtu.'});
       if(d===18)for(const r of b.known.filter(r=>r.month===m&&!r.included))if(r.amount)expense(date,r.name,E.cents(r.amount),'known',{icon:'other',categoryId:r.id,categoryName:'Iné navyše',text:'Známy jednorazový výdavok. Neúčtuje sa v inej kategórii.'});
-      for(const row of b.consumption){
-        const monthly=Math.round(E.cents(row.amount)*(['outside','clothes','leisure'].includes(row.id)?turbo(date)?0:crisis(date)?.3:cut(date)?.9:1:1));
+      if(m===0)for(const {row,name,amount} of january[d]){
+        const cost=Math.round(amount*(isJoy(row)?joyFactor(date):1));
+        if(cost)expense(date,name,cost,'daily',{icon:categoryIcon(row),categoryId:row.id,categoryName:row.name,purchase:true});
+      }
+      else for(const row of b.consumption){
+        const monthly=Math.round(E.cents(row.amount)*(isJoy(row)?joyFactor(date):1));
         const daily=Math.round(monthly*d/monthDays)-Math.round(monthly*(d-1)/monthDays);
         if(daily)expense(date,row.name,daily,'daily',{icon:categoryIcon(row),categoryId:row.id,categoryName:categoryIcons[row.id]?row.name:'Iné navyše',text:'Denná časť mesačného plánu tejto kategórie.'});
       }
       if(!plan)for(const event of run.events.filter(e=>e.date===date)){
+        const claim=insuranceClaim(event,b);
         if(crisis(date)&&event.type==='deviation')record(date,'covered','Nákup nad plán vynechaný',0,{icon:event.icon,text:'Úsporný režim zastavil ďalšie automatické nákupy navyše.',eventId:event.id});
-        else if(isInsured(event,b))record(date,'insured',event.name,0,{icon:event.icon,text:'Pokrýva modelové poistenie. Dopad 0 €.',eventId:event.id,insuredAmount:E.cents(event.amount)});
+        else if(claim){
+          const details={icon:event.icon,text:event.text,eventId:event.id,...claim};
+          if(claim.deductible)expense(date,event.name,claim.deductible,'insured',details);
+          else record(date,'insured',event.name,0,details);
+        }
         else if(event.type==='covered'||event.included)record(date,'covered',event.name,0,{...event,amount:0,text:event.text});
         else if(event.type==='extraIncome'){checking+=E.cents(event.amount);record(date,event.type,event.name,E.cents(event.amount),{icon:event.icon,text:event.text,eventId:event.id});}
         else expense(date,event.name,Math.round(E.cents(event.amount)*(cut(date)&&event.type==='deviation'?.9:1)),event.type,{icon:event.icon,text:event.text,eventId:event.id});
       }
-      if(d===28)for(const r of b.goals)transfer(date,r.name,E.cents(r.amount),'future');
-      if(d===monthDays&&(cut(date)||crisis(date)||turbo(date))){
+      if(d===28){
+        const reserveFirst=!plan&&run.reserveReview?.accepted&&date>run.reserveReview.date
+          &&(!run.reservePlan||date<=run.reservePlan.date);
+        const redirect=reserveFirst?Math.min(sum(b.goals),Math.max(0,reserveMinimum-monthReserve),Math.max(0,reserveTarget-reserve)):0;
+        let remaining=redirect;
+        if(redirect)transfer(date,'Presmerované z budúcnosti do rezervy',redirect,'reserve');
+        for(const r of b.goals){
+          const planned=E.cents(r.amount),moved=Math.min(planned,remaining);
+          remaining-=moved;
+          transfer(date,r.name,planned-moved,'future');
+        }
+      }
+      if(d===monthDays&&(cut(date)||crisis(date)||turbo(date)||reserveCut(date))){
         // Keep an account cushion and cash covering the outstanding loan.
-        const surplus=Math.max(0,checking-10000-debtRemaining);
+        const availableSurplus=Math.max(0,checking-10000-debtRemaining);
+        const surplus=cut(date)||crisis(date)||turbo(date)?availableSurplus:Math.min(availableSurplus,monthlyJoyCut(b));
         if(surplus){
-          const settings=run.reservePlan&&date>run.reservePlan.date?run.reservePlan:{share:10,expenseBase:totals(b).expenses};
+          const settings=run.reservePlan&&date>run.reservePlan.date?run.reservePlan:{share:reserveCut(date)&&!cut(date)&&!crisis(date)?0:10,expenseBase:monthlyExpenses};
           const allocation=reserveAllocation(b,settings,{reserve},settings.share,surplus);
           if(allocation.reserve)surplusReserve+=transfer(date,'Prebytok do rezervy',allocation.reserve,'reserve',{surplus:true});
           if(allocation.extraFuture)surplusFuture+=transfer(date,'Prebytok na budúcnosť',allocation.extraFuture,'future',{surplus:true});
@@ -128,13 +200,41 @@
         }
       }
       const movements=ledger.slice(offset);const available=checking+reserve;
+      for(const entry of movements){
+        if(entry.type!=='transfer')continue;
+        if(entry.target==='reserve')monthReserve+=entry.amount;
+        if(entry.target==='future')monthFuture+=entry.amount;
+      }
+      if(d===monthDays){
+        const exposed=!plan&&monthlyIncome>0&&reserve<reserveTarget&&checking>=0&&!debtRemaining;
+        futureFocusStreak=exposed&&monthFuture>=futureMinimum&&monthReserve<reserveMinimum?futureFocusStreak+1:0;
+        if(!futureFocusDate&&futureFocusStreak===2&&m<11)futureFocusDate=date;
+        monthReserve=0;monthFuture=0;
+      }
+      if(!plan){
+        for(const entry of movements){
+          if(entry.type==='deviation'||entry.type==='temptation'||(entry.type==='daily'&&joyCategories.has(entry.categoryId)))monthJoy-=entry.amount;
+        }
+        if(d===monthDays){
+          overspendingStreak=plannedJoy>0&&monthJoy>=overspendingThreshold?overspendingStreak+1:0;
+          if(overspendingStreak===3)spendingShifts.push(date);
+          monthJoy=0;
+        }
+      }
       days.push({date,index:i,month:m,day:d,checking,reserve,future,available,debtRemaining,netAvailable:available-debtRemaining,checkingLow:Math.min(checking,...movements.map(e=>e.checking+Math.min(Math.max(0,-e.checking),e.reserve))),low:Math.min(available,...movements.map(e=>e.available)),events:movements});
     }
     const deviation=ledger.filter(e=>e.type==='deviation').reduce((n,e)=>n-e.amount,0);
-    const life=plan?0:run.events.filter(e=>['life','temptation'].includes(e.type)&&!isInsured(e,b)).reduce((n,e)=>n+E.cents(e.amount),0);
-    const extra=plan?0:run.events.filter(e=>e.type==='extraIncome').reduce((n,e)=>n+E.cents(e.amount),0);
-    return {opening,days,ledger,lowest,firstDeficit,shortSaving,deviation,life,extra,monthlyExpenses:totals(b).expenses,monthlyReserveSaving:sum(b.saving),surplusReserve,surplusFuture,averageReserve,reserveBonus,reserveBonusUsed,loanBorrowed,loanPaid,debtRemaining,loanCost:loanApplied?rescue.cost:0,insured:plan?0:run.events.filter(e=>isInsured(e,b)).reduce((n,e)=>n+E.cents(e.amount),0),final:days.at(-1)};
+    const life=ledger.filter(e=>['life','temptation','insured'].includes(e.type)).reduce((n,e)=>n-e.amount,0);
+    const insured=ledger.filter(e=>e.type==='insured').reduce((n,e)=>n+e.insuredAmount,0);
+    const extra=ledger.filter(e=>e.type==='extraIncome').reduce((n,e)=>n+e.amount,0);
+    return {opening,days,ledger,lowest,firstDeficit,shortSaving,deviation,life,extra,monthlyExpenses,monthlyReserveSaving:sum(b.saving),surplusReserve,surplusFuture,averageReserve,reserveBonus,reserveBonusUsed,loanBorrowed,loanPaid,debtRemaining,loanCost:loanApplied?rescue.cost:0,insured,spendingShifts,futureFocusDate,reserveMinimum,final:days.at(-1)};
   }
   function isInsured(event,b){return !!event.insurance&&(b.insurance||[]).some(p=>p.id===event.insurance&&p.amount>0);}
-  const api={categoryIcon,isInsured,defaults,totals,reserveAllocation,generate,simulate,applies};if(typeof module!=='undefined')module.exports=api;root.YearEngine=api;
+  function insuranceClaim(event,b){
+    if(!isInsured(event,b))return null;
+    const damageAmount=E.cents(event.amount);
+    const deductible=event.insurance==='household'?Math.min(5000,damageAmount):0;
+    return {damageAmount,deductible,insuredAmount:damageAmount-deductible};
+  }
+  const api={categoryIcon,isInsured,insuranceClaim,defaults,totals,reserveAllocation,monthlyJoyCut,generate,simulate,applies};if(typeof module!=='undefined')module.exports=api;root.YearEngine=api;
 })(typeof window==='undefined'?globalThis:window);

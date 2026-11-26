@@ -51,6 +51,21 @@ test('grafové minimá zachovávajú pokles pred neskorším príjmom',()=>{
 test('denná spotreba má presný mesačný súčet aj vo februári',()=>{
  const b=empty();b.initial.checking=10000;b.consumption[0].amount=100.03;const p=Y.simulate(b,run([]));for(let m=1;m<=12;m++)assert.equal(-p.ledger.filter(e=>e.type==='daily'&&Number(e.date.slice(5,7))===m).reduce((n,e)=>n+e.amount,0),10003);
 });
+test('január má konkrétne nákupy, dni bez míňania a presný súčet po kategóriách',()=>{
+ const budget=Y.defaults(),january=Y.simulate(budget,run([])).days.slice(0,31);
+ const spendingDays=january.filter(day=>day.events.some(entry=>entry.amount<0));
+ assert.equal(spendingDays.length,23);
+ const purchases=january.flatMap(day=>day.events).filter(entry=>entry.purchase);
+ const groceries=purchases.filter(entry=>entry.name==='Týždenný nákup potravín');
+ assert.deepEqual(groceries.map(entry=>entry.date.slice(8)),['03','10','17','24']);
+ assert.ok(groceries.every(entry=>-entry.amount<=10000));
+ assert.equal(purchases.filter(entry=>entry.categoryId==='clothes').length,1);
+ assert.ok(purchases.some(entry=>entry.name==='Káva a koláč'));
+ budget.consumption.find(row=>row.id==='food').amount=600.03;
+ const higher=Y.simulate(budget,run([])).ledger.filter(entry=>entry.purchase&&entry.categoryId==='food');
+ assert.equal(-higher.reduce((sum,entry)=>sum+entry.amount,0),60003);
+ assert.ok(higher.filter(entry=>entry.name==='Týždenný nákup potravín').every(entry=>-entry.amount<=10000));
+});
 test('mzda nie je počiatočný zostatok a príde presne dvanásťkrát',()=>{
  const b=Y.defaults(),p=Y.simulate(b,run([]));assert.equal(p.opening.checking,E.cents(b.income[0].amount));
  const salary=p.ledger.filter(e=>e.type==='income'&&e.name==='Mzda');assert.equal(salary.length,12);assert.equal(salary.reduce((n,e)=>n+e.amount,0),12*E.cents(b.income[0].amount));
@@ -64,7 +79,7 @@ test('poistenie platí mesačne, kryje určenú škodu, nie pokutu',()=>{
  for(const id of ['fridge','washer','keys','carfix'])assert.equal(Y.isInsured(C.catalog.find(e=>e.id===id),b),false);
  for(const id of ['washer-new','lock','brakes','tow'])assert.equal(Y.isInsured(C.situations.find(e=>e.id===id),b),false);
  const r=run([{date:'2027-02-10',name:'Voda',type:'life',amount:1200,insurance:'household'},{date:'2027-03-10',name:'Pokuta',type:'life',amount:80}]);
- const p=Y.simulate(b,r);assert.equal(p.insured,120000);assert.equal(p.final.available,180000);assert.equal(p.life,8000);assert.equal(p.ledger.find(e=>e.type==='insured').amount,0);
+ const p=Y.simulate(b,r);assert.equal(p.insured,115000);assert.equal(p.final.available,175000);assert.equal(p.life,13000);assert.equal(p.ledger.find(e=>e.type==='insured').amount,-5000);
  b.insurance[0].amount=0;assert.equal(Y.simulate(b,r).final.available,72000);
 });
 test('20 situácií má presné sumy a škála riadi ich počet',()=>{

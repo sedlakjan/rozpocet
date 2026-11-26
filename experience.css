@@ -1,7 +1,9 @@
 /* Experience layer: the original brand, with a touch-first layout. */
 body{background:#f7f8fc;font-size:15px}
 .shell{max-width:1280px;padding:0 40px}
-.topbar{height:92px}.topbar .brand img{width:200px}
+.topbar{height:92px;--brand-width:138px;--brand-clear-space:12px}
+.topbar .brand{padding:var(--brand-clear-space)}
+.topbar .brand img{width:var(--brand-width)}
 .button{min-height:52px;border-radius:12px;font-size:14px;white-space:normal;text-align:center}
 .text-link{min-height:44px}.flow-heading>p:last-child{max-width:620px;line-height:1.7}
 body:has(.character-welcome){
@@ -11,11 +13,10 @@ body:has(.character-welcome){
     #f7f8fc;
 }
 .character-welcome{--bubble-color:#305bd5;padding-top:12px}
-.welcome-meta{text-align:right;font-size:11px;color:#526580;margin:0 0 18px}
 .welcome-bubble{position:relative;margin-bottom:60px;filter:drop-shadow(0 12px 17px #092b5022)}
 .character-welcome .flow-heading{
   position:relative;isolation:isolate;overflow:hidden;max-width:none;border-radius:28px;
-  background:var(--bubble-color);color:white;padding:44px 28px 42px;margin-bottom:0;
+  background:var(--bubble-color);color:white;padding:62px 28px 42px;margin-bottom:0;
 }
 .welcome-bubble-tail{position:absolute;top:100%;left:50%;width:clamp(52px,6.5vw,86px);height:auto;transform:translate(-50%,calc(-100% / 9 - 1px));color:var(--bubble-color);pointer-events:none}
 .character-welcome .flow-heading::before{
@@ -25,9 +26,17 @@ body:has(.character-welcome){
   opacity:.26;
 }
 .welcome-stamp{
-  position:absolute;z-index:-1;pointer-events:none;top:6%;right:3%;
-  width:clamp(72px,13vw,178px);height:auto;rotate:14deg;opacity:.22;
+  position:absolute;isolation:isolate;top:10px;right:3%;
+  display:grid;place-items:center;width:clamp(112px,12vw,148px);aspect-ratio:195 / 124;
+  color:#092b50;font-size:clamp(11px,1.1vw,14px);font-weight:600;white-space:nowrap;
 }
+.welcome-stamp::before{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:url("assets/welcome-burst.svg") center / contain no-repeat;
+  rotate:-11deg;
+  opacity:.9;
+}
+.welcome-stamp-text { rotate: -6deg; }
 .character-welcome h1{font-size:clamp(46px,6.7vw,84px);max-width:none;margin:15px 0 18px}
 .character-welcome h1 span{color:#f3e7a5}
 .character-welcome .flow-heading>p:last-child{color:#f0f4ff;font-size:16px;margin:auto;max-width:530px}
@@ -138,11 +147,10 @@ body:has(.character-welcome){
 .month-deltas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0}.month-deltas>div{background:#fff;border-radius:14px;padding:16px}.month-deltas span{display:block;font-size:12px;color:#526580}.month-deltas strong{display:block;font-size:27px;margin-top:6px;font-variant-numeric:tabular-nums}
 @media(min-width:1000px){.monthly-summary{top:24px}.character-card:hover .card-cta{color:#092b50}}
 @media(max-width:700px){
- .shell{padding:0 18px}.topbar{height:76px;gap:12px}.topbar .brand img{width:150px}.product-name,.brand-divider{display:none}.help-button{font-size:11px}
- .character-welcome .flow-heading{border-radius:22px;padding:30px 20px}.character-welcome h1{font-size:52px;line-height:1.02;margin:12px 0 16px}.character-welcome .flow-heading>p:last-child{font-size:13px;line-height:1.7}
- .welcome-meta{font-size:9px;margin-bottom:13px}
+ .shell{padding:0 18px}.topbar{height:76px;gap:12px;--brand-width:105px;--brand-clear-space:9px}.product-name,.brand-divider{display:none}.help-button{font-size:11px}
+ .character-welcome .flow-heading{border-radius:22px;padding:12px 20px 30px}.character-welcome h1{font-size:52px;line-height:1.02;margin:4px 0 16px}.character-welcome .flow-heading>p:last-child{font-size:13px;line-height:1.7}
  .welcome-bubble{margin-bottom:44px}
- .welcome-stamp{top:0;right:-3%}
+ .welcome-stamp{position:relative;top:auto;right:auto;margin-left:auto}
  .selection-heading{margin-bottom:14px;font-size:25px}
  .character-grid{gap:12px}.character-card{grid-template-columns:100px minmax(0,1fr);grid-template-rows:auto auto auto auto;column-gap:16px;padding:16px;border-radius:18px;text-align:left}
  .character-option .avatar-stage{grid-row:1/5;align-self:stretch;height:auto;min-height:152px;width:100%;margin:0;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end}.avatar-stage img{height:152px;object-fit:cover;object-position:center bottom}
@@ -179,3 +187,32 @@ body:has(.character-welcome){
 .basket-chart-legend{padding:0;margin:0;list-style:none;min-width:0}.basket-chart-legend li{display:flex;align-items:center;gap:9px;padding:9px 0;font-size:12px;border-bottom:1px solid #e4e8f1;line-height:1.5}
 .basket-chart-legend li:last-child{border-bottom:0}.basket-chart-legend i{display:block;width:10px;height:10px;border-radius:50%;flex-shrink:0}.basket-chart-legend span{min-width:0;overflow-wrap:anywhere}.basket-chart-legend strong{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:700px){.profile-finances{margin-top:16px;padding-top:16px}.profile-summary .profile-income{flex-direction:row;align-items:center;justify-content:space-between;gap:12px}.profile-income strong{font-size:23px}.character-reserve{margin-top:18px}.basket-chart{grid-template-columns:1fr;gap:18px}.basket-chart svg{max-width:210px}.basket-chart-legend li{font-size:12px;padding:9px 0}}
+.insurance-coverage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 9px;
+  margin: 10px 0;
+  padding: 10px 13px;
+  border: 1px solid #b9daca;
+  border-radius: 12px;
+  background: #e8f5ee;
+  color: #175c44;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.insurance-coverage > svg { grid-row: 1 / 3; align-self: center; }
+.insurance-coverage > span { font-weight: 600; }
+.insurance-coverage s { opacity: .78; }
+.insurance-coverage > strong {
+  grid-column: 2;
+  color: inherit;
+  margin: 0;
+  font-size: clamp(20px, 4vw, 28px);
+  line-height: 1.12;
+  font-variant-numeric: tabular-nums;
+}
+.insurance-coverage > small { grid-column: 2; color: inherit; }
+.random-event-focus .insurance-coverage { max-width: 260px; margin-inline: auto; }
+.reveal-card .insurance-coverage > strong { font-size: 19px; }

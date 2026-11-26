@@ -1,6 +1,14 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Y=require('../year-engine'),J=require('../year-journey');
+test('označenie mesiaca rozlišuje plus, nulu, mínus aj vyrovnaný dočasný nedostatok',()=>{
+ assert.deepEqual(J.monthStatus({available:1,firstGap:null}),{tone:'positive',symbol:'✓',label:'Na konci mesiaca plus'});
+ assert.equal(J.monthStatus({available:0,firstGap:null}).tone,'zero');
+ assert.equal(J.monthStatus({available:-1,firstGap:null}).tone,'negative');
+ assert.equal(J.monthStatus({available:100,firstGap:'2027-02-01'}).tone,'warning');
+ assert.equal(J.monthStatus({available:0,firstGap:'2027-02-01'}).tone,'warning');
+ assert.equal(J.monthStatus({available:-1,firstGap:'2027-02-01'}).tone,'negative');
+});
 test('mesiace zachovajú presné koncové zostatky a nepočítajú presuny ako spotrebu',()=>{
  const b=Y.defaults(),p=Y.simulate(b,Y.generate(b,4,2087)),copy=JSON.stringify(p),rows=J.months(p);
  assert.equal(rows.length,12);

@@ -8,8 +8,10 @@ test('poistenie stojí 50 eur mesačne, zmestí sa do príjmu a kryje škodu z p
  const events=[{date:'2027-01-14',type:'life',name:'Prasknuté potrubie',amount:1200,insurance:'household'}];
  const p=Y.simulate(b,{year:2027,events});
  assert.equal(p.ledger.filter(e=>e.type==='expense'&&e.name==='Poistenie domácnosti').length,12);
- assert.equal(p.insured,120000);
- assert.equal(p.ledger.find(e=>e.type==='insured').amount,0);
+ assert.equal(p.insured,115000);
+ const claim=p.ledger.find(e=>e.type==='insured');
+ assert.equal(claim.damageAmount,120000);
+ assert.equal(claim.amount,-5000);
 });
 test('správanie nemení životné udalosti ani počiatočné peniaze',()=>{
  for(const p of C.profiles){

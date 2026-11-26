@@ -12,7 +12,7 @@
   const savedFuture=entries.filter(e=>e.type==='transfer'&&e.target==='future').reduce((n,e)=>n+e.amount,0);
   const tone=firstGap||reserveChange<0?'red':drawn?'yellow':'green';
   return {end,drawn,saved,savedFuture,reserveChange,futureChange,tone,firstGap:firstGap?.date||null,outcome,
-   overspending:sum('deviation'),life:sum('life')+sum('temptation'),
+   overspending:sum('deviation'),life:sum('life')+sum('temptation')+sum('insured'),
    wealthChange:total(end)-total(projection.opening),
    plannedSaving:entries.filter(e=>e.type==='transfer'&&e.target==='reserve').reduce((n,e)=>n+e.planned,0)};
  }
