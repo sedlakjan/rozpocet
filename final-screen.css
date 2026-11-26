@@ -715,12 +715,15 @@
 @media (max-width: 850px) {
   .final-screen > .amulet-debrief {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "title" "copy" "scale";
+    grid-template-areas: "visual" "copy";
     row-gap: 30px;
   }
-  .tendency-visual { display: contents; }
-  #amulet-debrief-title { grid-area: title; }
-  .tendency-scale { max-width: 600px; justify-self: center; }
+  .tendency-scale {
+    max-width: 600px;
+    margin-inline: auto;
+    padding-inline: clamp(8px, 3vw, 26px);
+  }
+  .tendency-labels { font-size: clamp(14px, 3.7vw, 19px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .tendency-scale.is-waiting .tendency-axis-fill { clip-path: inset(0 100% 0 0); }

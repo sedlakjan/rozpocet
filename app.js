@@ -686,7 +686,7 @@
     <button type="button" class="final-path" data-action="begin">${icon('coins',92)}<span>Vyskúšať si svoj rozpočet</span></button>
     <a class="final-path" href="https://5penazi.sk/">${icon('book',92)}<span>Dozvedieť sa niečo viac o nás a našej práci</span></a>
    </div>
-   <button type="button" class="final-path-end" data-action="home">Koniec</button>
+   <button type="button" class="final-path-end" data-action="finish">Koniec</button>
   </section>
   <nav id="final-section-nav" aria-label="Sekcie výsledkov"></nav></section>`;
   mountFinalSectionNav();
@@ -993,6 +993,7 @@
  document.addEventListener('submit',e=>{if(e.target.id!=='annual-budget')return;e.preventDefault();saveScreen();if(!editing&&screenHistory[screenIndex+1]?.step==='question')restoreScreen(screenIndex+1);else if(editing)launch(true);else nav('question');});
  document.addEventListener('keydown',e=>{if(e.target.matches('g[data-action]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
  document.addEventListener('click',e=>{if(e.target.id==='discipline-scale'){haptic(e.target.value);selectAnswer(e.target.value);return;}const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
+  if(a==='finish'){window.location.replace(new URL('./index.html',window.location.href).href);return;}
   saveScreen();
   if(yearDecision){if(a==='year-reserve'&&yearDecision.kind==='reserve')resolveYearDecision(b.dataset.kind==='redirect'?yearDecision.reserveShare:b.dataset.kind==='cut'?'cut':0);else if(a==='year-tax-refund'&&yearDecision.kind==='tax-refund')resolveYearDecision(b.dataset.kind);else if(a==='year-joy-review'&&yearDecision.kind==='joy-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-reserve-review'&&yearDecision.kind==='reserve-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-turbo'&&yearDecision.kind==='turbo')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-crisis'&&yearDecision.kind==='crisis')resolveYearDecision('crisis');else if(a==='year-buy'||a==='year-decline')resolveYearDecision(a==='year-buy');else if(a==='year-rescue')resolveYearDecision(b.dataset.kind);return;}
   if(a==='screen-back'){if(screenIndex>0)restoreScreen(screenIndex-1);return;}

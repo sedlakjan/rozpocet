@@ -111,16 +111,17 @@ function harness({reduced=true,clock=false,motion=false,scenario=null}={}){
  let motionFrame=null,motionBusy=false;
  let time=0,timerId=0;const timers=new Map();
  const nodes=new Map(),handlers={},sounds=[];
+ const location={href:"https://example.test/rozpocet/?demo=1#vysledok",replace(url){this.destination=url;}};
  const node=s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',querySelector:selector=>node(selector),querySelectorAll:()=>[],style:{setProperty(name,value){this[name]=value;}},classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},focus(){},scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;}});return nodes.get(s);};
  const document={querySelector:node,querySelectorAll:()=>[],addEventListener:(n,f)=>handlers[n]=f};
- const context={YearChoices:require('../year-choices'),YearJourney:require('../year-journey'),SimulationSound:{create:()=>({muted:false,unlock(){},play:kind=>sounds.push(kind),toggle(){this.muted=!this.muted;}})},JourneyInsights:require('../journey-insights'),BudgetReceipt:require('../receipt'),BudgetCharacters:require('../characters'),BudgetEngine:require('../engine'),YearEngine:require('../year-engine'),BudgetAdvice:require('../final-content'),document,window:{scrollTo(){},addEventListener(){}},matchMedia:()=>({matches:reduced,addEventListener(){}}),crypto:require('node:crypto').webcrypto,setTimeout:(fn,delay)=>{if(!clock)return 0;timers.set(++timerId,{fn,at:time+delay});return timerId;},clearTimeout:id=>timers.delete(id),console};
+ const context={YearChoices:require('../year-choices'),YearJourney:require('../year-journey'),SimulationSound:{create:()=>({muted:false,unlock(){},play:kind=>sounds.push(kind),toggle(){this.muted=!this.muted;}})},JourneyInsights:require('../journey-insights'),BudgetReceipt:require('../receipt'),BudgetCharacters:require('../characters'),BudgetEngine:require('../engine'),YearEngine:require('../year-engine'),BudgetAdvice:require('../final-content'),document,window:{location,scrollTo(){},addEventListener(){}},URL,matchMedia:()=>({matches:reduced,addEventListener(){}}),crypto:require('node:crypto').webcrypto,setTimeout:(fn,delay)=>{if(!clock)return 0;timers.set(++timerId,{fn,at:time+delay});return timerId;},clearTimeout:id=>timers.delete(id),console};
  if(scenario)context.BudgetCharacters={...context.BudgetCharacters,scenario};
  context.MoneyAmulet=require('../money-amulet');
  if(motion)Object.assign(context,{ReceiptCounter:require('../receipt-counter'),YearMotion:{create:()=>({render:options=>{motionFrame=options;},reset:()=>{motionBusy=false;},busy:()=>motionBusy,remaining:()=>1000})},requestAnimationFrame:()=>0,cancelAnimationFrame(){},performance:{now:()=>time}});
  vm.runInNewContext(fs.readFileSync(require.resolve('../app'),'utf8'),context);
  const advance=ms=>{const end=time+ms;for(let i=0;i<100;i++){const next=[...timers].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;timers.delete(next[0]);time=next[1].at;next[1].fn();}time=end;};
  const checkpoint=kind=>{const point=motionFrame?.points.find(p=>p.checkpoint?.kind===kind);if(!point)return null;motionBusy=true;const {date,checking,reserve,future,debtRemaining}=point;motionFrame.onCheckpoint(point.checkpoint,{date,checking,reserve,future,debtRemaining,available:checking+reserve,progress:.5});return point;};
- return {node,sounds,advance,checkpoint,motion:()=>motionFrame,input:target=>handlers.input({target}),click:(action,extra={})=>handlers.click({target:{closest:()=>({dataset:{action,...extra}})}}),submit:()=>handlers.submit({target:{id:'annual-budget'},preventDefault(){}})};
+ return {node,location,sounds,advance,checkpoint,motion:()=>motionFrame,input:target=>handlers.input({target}),click:(action,extra={})=>handlers.click({target:{closest:()=>({dataset:{action,...extra}})}}),submit:()=>handlers.submit({target:{id:'annual-budget'},preventDefault(){}})};
 }
 test('späť a ďalej obnoví január aj celý rok bez nového prehrávania',()=>{
  const h=harness(),html=()=>h.node('#journey').innerHTML;
@@ -137,6 +138,9 @@ test('späť a ďalej obnoví január aj celý rok bez nového prehrávania',()=
  h.click('screen-forward');assert.match(html(),/month-finale/);
  h.click('rest');assert.equal(html(),year);
  h.click('results');assert.equal(html(),final);assert.deepEqual(h.sounds,sounds);
+ assert.match(html(),/data-action="finish">Koniec<\/button>/);
+ h.click('finish');
+ assert.equal(h.location.destination,'https://example.test/rozpocet/index.html');
 });
 test('zmena nastavenia po návrate zruší uložený ďalší priebeh',()=>{
  const h=harness();
