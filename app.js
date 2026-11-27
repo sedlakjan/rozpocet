@@ -394,6 +394,25 @@
     </p>`:''}
   </article>`;
  }
+ function finalDiscipline(){
+  const labels=character?characterAnswers:answers;
+  const question=character?`Ako často sa ho ${genders[character]==='female'?'držala':'držal'}?`:'Ako často sa ho podľa teba ľudia držia?';
+  const position=(run.answer-1)/(labels.length-1)*100;
+  return `<section class="final-discipline" aria-labelledby="final-discipline-title">
+   <h3 id="final-discipline-title"><span>Dodržanie rozpočtu</span>${question}</h3>
+   <strong class="discipline-answer">${labels[run.answer-1]}</strong>
+   <div class="discipline-scale" aria-hidden="true" style="--discipline-position:${position}%">
+    <div class="discipline-track">
+     <svg class="discipline-line" viewBox="0 0 500 16" preserveAspectRatio="none" fill="none"><path d="M1 9 Q110 6 225 8 T499 7" stroke="#4267c9" stroke-width="3.5"/><path d="M1 11 Q135 7 260 10 T499 9" stroke="#aebdf2" stroke-width="1.5"/></svg>
+     ${labels.map(()=>'<i></i>').join('')}
+     <svg class="discipline-ring" viewBox="0 0 50 42" fill="none"><path pathLength="1" d="M34 6 C23 1 5 9 5 22 C4 34 19 38 32 34 C45 31 48 18 40 10 C35 5 26 4 20 7"/></svg>
+    </div>
+    <div class="discipline-ends"><span>${labels[0].replace(/\.$/,'')}</span><span>${labels.at(-1).replace(/\.$/,'')}</span></div>
+   </div>
+   <p>Rozpočet nám dáva prehľad a pomáha plánovať, no nie vždy sa držíme toho, čo sme si nastavili. Niekedy zabudneme, inokedy podľahneme pokušeniu alebo zmeníme svoje priority. Každý z nás pristupuje k svojmu finančnému plánu s inou mierou dôslednosti.</p>
+   <p>Aj naše postoje k peniazom ovplyvňujú, ako sa rozhodujeme. ${character?'Viac sa o nich dozvieš v nasledujúcej časti.':'<button type="button" class="text-link" data-action="money-mindset" aria-haspopup="dialog">Dozvedieť sa viac o postojoch k peniazom</button>'}</p>
+  </section>`;
+ }
  function finalMoments(p,drawn){
   const purchases=p.ledger.filter(entry=>entry.type==='temptation'&&entry.amount<0);
   const purchaseTotal=purchases.reduce((total,entry)=>total-entry.amount,0);
@@ -403,8 +422,8 @@
    p.insured&&['insurance','shield',money(p.insured),'Pokryté poistením','Túto časť výdavkov uhradilo poistenie.'],
    p.extra&&['income','euro',money(p.extra),'Príjmy navyše','Tieto peniaze prišli počas roka nad rámec pravidelného príjmu.']
   ].filter(Boolean).slice(0,2);
-  if(!moments.length)return '';
-  return `<section class="final-moments" aria-labelledby="final-moments-title"><h2 id="final-moments-title">Čo ovplyvnilo tvoj rozpočet</h2><div>${moments.map(([key,glyph,value,title,detail])=>`<article data-moment="${key}"><span class="final-moment-icon">${icon(glyph,25)}</span><div><h3>${title}</h3><strong>${value}</strong><p>${esc(detail)}</p></div></article>`).join('')}</div></section>`;
+  const cards=moments.map(([key,glyph,value,title,detail])=>`<article data-moment="${key}"><span class="final-moment-icon">${icon(glyph,25)}</span><div><h3>${title}</h3><strong>${value}</strong><p>${esc(detail)}</p></div></article>`).join('');
+  return `<section class="final-moments" aria-labelledby="final-moments-title"><h2 id="final-moments-title">Čo ovplyvnilo tvoj rozpočet</h2>${finalDiscipline()}${cards?`<div>${cards}</div>`:''}</section>`;
  }
  function amuletDebrief(){
   if(!character)return '';
@@ -578,6 +597,19 @@
   });
   markFinalStop();
  }
+ let disciplineObserver;
+ function animateFinalDiscipline(){
+  disciplineObserver?.disconnect();
+  const section=$('.final-screen .final-discipline');
+  if(!section||reduced.matches||typeof IntersectionObserver!=='function')return;
+  section.classList.add('is-waiting');
+  disciplineObserver=new IntersectionObserver(([entry],observer)=>{
+   if(!entry.isIntersecting)return;
+   section.classList.replace('is-waiting','is-drawing');
+   observer.disconnect();
+  },{threshold:0.2});
+  disciplineObserver.observe(section);
+ }
  let tendencyObserver;
  function animateFinalTendency(){
   tendencyObserver?.disconnect();
@@ -690,6 +722,7 @@
   </section>
   <nav id="final-section-nav" aria-label="Sekcie výsledkov"></nav></section>`;
   mountFinalSectionNav();
+  animateFinalDiscipline();
   animateFinalTendency();
   animateFinalPaths();
  }

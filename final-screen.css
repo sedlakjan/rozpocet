@@ -518,6 +518,101 @@
   overflow-wrap: anywhere;
 }
 .final-moments p { margin: 0; color: #253d5d; font-size: clamp(13px, 1.3vw, 16px); }
+.final-discipline {
+  width: min(100%, 66ch);
+  justify-self: center;
+  text-align: center;
+}
+.final-discipline h3 {
+  font-size: clamp(20px, 2.5vw, 32px);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.final-discipline h3 span {
+  display: block;
+  margin-bottom: 6px;
+  color: #455989;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.discipline-answer {
+  display: block;
+  margin-top: 12px;
+  color: #304fa6;
+  font-size: clamp(17px, 1.7vw, 23px);
+}
+.discipline-scale {
+  width: min(100%, 460px);
+  margin: 4px auto 20px;
+}
+.discipline-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin-inline: 23px;
+}
+.discipline-line {
+  position: absolute;
+  width: 100%;
+  height: 16px;
+}
+.discipline-track i {
+  position: relative;
+  width: 0;
+  height: 10px;
+}
+.discipline-track i::after {
+  content: "";
+  display: block;
+  width: 3px;
+  height: 100%;
+  margin-left: -1.5px;
+  border-radius: 60%;
+  background: #4267c9;
+  transform: rotate(7deg);
+}
+.discipline-ring {
+  position: absolute;
+  left: var(--discipline-position);
+  width: 46px;
+  height: 40px;
+  transform: translateX(-50%) rotate(-6deg);
+  stroke: #d24c39;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.discipline-ends {
+  display: flex;
+  justify-content: space-between;
+  color: #455989;
+  font-size: 14px;
+}
+.final-discipline p {
+  font-size: clamp(15px, 1.35vw, 17px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.final-discipline p + p { margin-top: .8em; }
+@media (prefers-reduced-motion: no-preference) {
+  .final-discipline.is-waiting { opacity: 0; }
+  .final-discipline.is-drawing { animation: discipline-appear 450ms ease-out both; }
+  .final-discipline.is-drawing .discipline-ring path {
+    stroke-dasharray: 1;
+    animation: discipline-circle 680ms ease-out 220ms both;
+  }
+  @keyframes discipline-appear {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes discipline-circle {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+}
 @media (max-width: 740px) {
   .final-moments > div { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .final-moments article { gap: 16px; }
@@ -525,6 +620,7 @@
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) and (animation-range: entry 20% cover 52%) {
     .final-moments { view-timeline-name: --final-moments-entry; }
+    .final-moments > div { view-timeline-name: --final-moments-cards; }
     .final-moments > h2,
     .final-moments article {
       animation: final-moments-slide auto linear both;
@@ -533,8 +629,9 @@
     }
     .final-moments > h2 { --moments-drift-y: 32px; }
     .final-moments article {
-      --moments-drift-y: 72px;
-      animation-range: entry 12% cover 56%;
+      --moments-drift-y: 18px;
+      animation-timeline: --final-moments-cards;
+      animation-range: entry 0% entry 35%;
     }
     .final-moments article:first-child { --moments-drift-x: max(-64px, -3.2vw); }
     .final-moments article + article { --moments-drift-x: min(64px, 3.2vw); }

@@ -50,6 +50,29 @@ test('rýchly výber vymení postavu priamo na obrazovke nastavení',()=>{
  assert.match(journey.innerHTML,/<h2>Ferko<\/h2>/);
  assert.doesNotMatch(journey.innerHTML,/character-grid/);
 });
+test('vyhodnotenie zakrúžkuje pôvodnú voľbu a zachová význam škály v oboch režimoch',()=>{
+ for(const [profile,choice,percent,label] of [['janka',5,80,'Takmer vždy.'],[null,1,0,'Takmer vôbec.'],[null,6,100,'Takmer vždy.']]){
+  const h=harness({scenario:(b,d,seed)=>({year:2027,seed,answer:d,events:[]})});
+  if(profile){
+   h.click('choose-character',{character:profile});
+   h.input({dataset:{characterField:'discipline'},value:String(choice)});
+   h.click('character-start');
+  }else{
+   h.click('begin');h.submit();
+   h.input({id:'discipline-scale',value:String(choice)});h.click('start-year');
+  }
+  h.click('skip');h.click('rest');h.click('skip');h.click('results');
+  const html=h.node('#journey').innerHTML;
+  assert.ok(html.includes(`--discipline-position:${percent}%`));
+  assert.ok(html.includes(`class="discipline-answer">${label}</strong>`));
+  assert.ok(html.includes(profile?'Ako často sa ho držala?':'Ako často sa ho podľa teba ľudia držia?'));
+  assert.ok(html.includes(profile?'<span>Takmer nikdy</span><span>Vždy</span>':'<span>Takmer vôbec</span><span>Takmer vždy</span>'));
+  if(!profile){
+   h.click('money-mindset');
+   assert.match(h.node('#info-dialog').innerHTML,/Psychológia našich peňazí/);
+  }
+ }
+});
 test('amulet reaguje na odkladanie, drží sa postavy počas hry a význam odkryje až vo výsledku',()=>{
  const h=harness({scenario:(b,d,seed)=>({year:2027,seed,answer:d,events:[]})});
  const portrait=h.node('#portrait-amulet'),header=h.node('#topbar-amulet'),journey=h.node('#journey');
