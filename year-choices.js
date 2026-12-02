@@ -3,22 +3,22 @@
  const E=typeof module!=='undefined'?require('./engine'):root.BudgetEngine;
  const Y=typeof module!=='undefined'?require('./year-engine'):root.YearEngine;
  const offers=[
-  {id:'evening',name:'Kino a večer vonku',title:'Kamoš volá. Ideš s ním?',text:'Kino, niečo pod zub a večer spolu.',amount:50,icon:'cup'},
-  {id:'concert',name:'Lístok na koncert',title:'Tvoja kapela hrá v meste.',text:'Ešte ostalo pár lístkov. Dopraješ si koncert?',amount:50,icon:'star'},
-  {id:'shoes',name:'Tenisky v zľave',title:'Tie tenisky sú práve v zľave.',text:'Nepotrebuješ ich súrne, ale už dlhšie sa ti páčia.',amount:50,icon:'shirt'},
-  {id:'trip',name:'Jednodňový výlet',title:'Na chvíľu vypadnúť z mesta?',text:'Cesta, vstupné a niečo dobré po ceste.',amount:50,icon:'bus'},
-  {id:'friends-holiday',name:'Dovolenka s kamoškou',title:'Kamoška navrhla dovolenku. Ideš?',text:'Spoločný pobyt aj s cestou. Pridáš sa?',amount:450,icon:'star'},
-  {id:'festival',name:'Festivalový víkend',title:'Celý víkend hudby?',text:'Lístok, cesta a ubytovanie. Partia už plánuje odchod.',amount:450,icon:'play'},
-  {id:'robot',name:'Robotický vysávač',title:'Menej upratovania znie dobre.',text:'Robotický vysávač je práve v ponuke. Dopraješ si ho?',amount:450,icon:'appliance'},
-  {id:'course',name:'Kurz fotografovania',title:'Skúsiš konečne to fotenie?',text:'Kurz, ktorý už dlhšie pozeráš, otvára novú skupinu.',amount:450,icon:'book'},
-  {id:'phone',name:'Nový mobil',title:'Vyšiel nový mobil. Berieš?',text:'Ten tvoj ešte funguje. Tento ťa však láka.',amount:600,icon:'phone'},
-  {id:'weekend',name:'Predĺžený víkend',title:'Tri dni preč od všetkého.',text:'Objavil sa voľný pobyt. Ubytovanie aj cesta spolu.',amount:600,icon:'home'},
-  {id:'bike',name:'Nový bicykel',title:'Tento bicykel by ťa vytiahol von.',text:'Ten starý ešte poslúži. Vymeníš ho už teraz?',amount:600,icon:'star'},
-  {id:'console',name:'Herná konzola',title:'Nová konzola na voľné večery.',text:'Konzola a prvé hry sú v jednom balíku.',amount:600,icon:'play'},
-  {id:'tv',name:'Nový televízor',title:'Veľká telka. Veľké pokušenie.',text:'Filmové večery by mohli vyzerať inak.',amount:1200,icon:'appliance'},
-  {id:'laptop',name:'Nový notebook',title:'Rýchlejší notebook, menej čakania.',text:'Upgrade je lákavý. Ten súčasný však ešte funguje.',amount:1200,icon:'other'},
-  {id:'holiday',name:'Dovolenka pri mori',title:'More namiesto bežného týždňa?',text:'Našiel si pobyt aj s cestou. Rozhodneš sa preň?',amount:1200,icon:'star'},
-  {id:'sofa',name:'Nová sedačka',title:'Obývačka by si zaslúžila zmenu.',text:'Táto sedačka by sa tam presne hodila.',amount:1200,icon:'home'}
+  {id:'evening',name:'Kino a večer vonku',title:'Kamoš volá do kina',text:'V cene je lístok aj jedlo.',amount:50,icon:'cup'},
+  {id:'concert',name:'Lístok na koncert',title:'Obľúbená kapela hrá v meste',text:'V predaji ostalo pár lístkov.',amount:50,icon:'star'},
+  {id:'shoes',name:'Tenisky v zľave',title:'Tenisky v zľave',text:'Tenisky lákajú už dlhšie. Starý pár ešte vydrží.',amount:50,icon:'shirt'},
+  {id:'trip',name:'Jednodňový výlet',title:'Výlet na jeden deň',text:'V cene je cesta, vstupné aj jedlo.',amount:50,icon:'bus'},
+  {id:'friends-holiday',name:'Dovolenka s kamoškou',title:'Kamoška navrhla dovolenku',text:'V cene je pobyt aj cesta.',amount:450,icon:'star'},
+  {id:'festival',name:'Festivalový víkend',title:'Festivalový víkend',text:'Partia už plánuje odchod. Suma zahŕňa lístok, cestu aj ubytovanie.',amount:450,icon:'play'},
+  {id:'robot',name:'Robotický vysávač',title:'Ponuka na robotický vysávač',text:'Vysávač by sa postaral o podlahu.',amount:450,icon:'appliance'},
+  {id:'course',name:'Kurz fotografovania',title:'Otvára sa kurz fotografovania',text:'Na kurze sú ešte voľné miesta.',amount:450,icon:'book'},
+  {id:'phone',name:'Nový mobil',title:'Vyšiel nový mobil',text:'Súčasný mobil stále funguje.',amount:600,icon:'phone'},
+  {id:'weekend',name:'Predĺžený víkend',title:'Predĺžený víkend',text:'V ponuke je trojdňový pobyt s cestou.',amount:600,icon:'home'},
+  {id:'bike',name:'Nový bicykel',title:'Nový bicykel',text:'Starý bicykel ešte poslúži.',amount:600,icon:'star'},
+  {id:'console',name:'Herná konzola',title:'Herná konzola',text:'Konzola a prvé hry sú v jednom balíku.',amount:600,icon:'play'},
+  {id:'tv',name:'Nový televízor',title:'Väčšia telka',text:'Ponuka na televízor s väčšou obrazovkou.',amount:1200,icon:'appliance'},
+  {id:'laptop',name:'Nový notebook',title:'Rýchlejší notebook',text:'Súčasný notebook ešte funguje.',amount:1200,icon:'other'},
+  {id:'holiday',name:'Dovolenka pri mori',title:'Dovolenka pri mori',text:'Suma je za pobyt aj cestu.',amount:1200,icon:'star'},
+  {id:'sofa',name:'Nová sedačka',title:'Nová sedačka',text:'Sedačka rozmermi sedí do obývačky.',amount:1200,icon:'home'}
  ];
  function prepare(run,{withTaxRefund=false}={}){
   if(run.interactive)return run;
@@ -28,7 +28,7 @@
    const group=candidates.slice(Math.floor(i*candidates.length/count),Math.floor((i+1)*candidates.length/count));
    seed=(Math.imul(seed,1664525)+1013904223)>>>0;chosen.add(group[seed%group.length].id);
   }
-  return {...run,interactive:true,rescue:null,...(withTaxRefund?{taxRefund:{date:`${run.year}-04-12`,amount:5000,decision:'pending'}}:{}),events:run.events.map(e=>chosen.has(e.id)?{...e,choiceBase:{...e},type:'choice',amount:0,included:false,decision:'pending',name:'Tvoje rozhodnutie',text:'O tomto nákupe rozhodneš počas mesiaca.'}:({...e}))};
+  return {...run,interactive:true,rescue:null,...(withTaxRefund?{taxRefund:{date:`${run.year}-04-12`,amount:5000,decision:'pending'}}:{}),events:run.events.map(e=>chosen.has(e.id)?{...e,choiceBase:{...e},type:'choice',amount:0,included:false,decision:'pending',name:'Rozhodnutie o nákupe',text:'Počas mesiaca sa môžeš rozhodnúť, či kúpiť.'}:({...e}))};
  }
  function reset(run){const {interactive,rescue,crisis,turbo,reservePlan,reserveReview,joyReview,taxRefund,...base}=run;return {...base,events:run.events.map(e=>({...(e.choiceBase||e)}))};}
  function chooseTaxRefund(run,snapshot,decision){
@@ -54,7 +54,7 @@
  function purchase(run,id,buy,snapshot){
   const target=run.events.find(e=>e.id===id&&e.decision==='pending');if(!target||typeof buy!=='boolean'||snapshot.date!==target.date)return run;
   const item=offer(snapshot,run,id);if(buy&&!item.canBuy)return run;
-  return {...run,events:run.events.map(e=>e.id!==id?e:{...e,type:buy?'temptation':'covered',decision:buy?'bought':'declined',direction:buy?'spend':'save',offerId:item.id,amount:buy?item.amount:0,included:!buy,name:buy?item.name:`Teraz nie: ${item.name}`,icon:item.icon,text:buy?'Tvoj nákup počas simulácie.':'Tento nákup si tentoraz vynechal.'})};
+  return {...run,events:run.events.map(e=>e.id!==id?e:{...e,type:buy?'temptation':'covered',decision:buy?'bought':'declined',offerId:item.id,amount:buy?item.amount:0,...(buy?{reserveDraw:item.reserveDraw}:{}),included:!buy,name:buy?item.name:`Teraz nie: ${item.name}`,icon:item.icon,text:buy?'Nákup z ponuky.':'Nič sa neplatilo.'})};
  }
  function loan(snapshot){
   const available=snapshot.available??snapshot.checking+snapshot.reserve;
@@ -128,7 +128,7 @@
   return {...run,reservePlan:{date:snapshot.date,share:Math.round(share),expenseBase,...(cutBudget?{cutJoy:true}:{})}};
  }
  function finish(run,projection=null){
-  let completed={...run,rescue:run.rescue||{kind:'none'},events:run.events.map(e=>e.decision==='pending'?{...e,type:'covered',decision:'declined',amount:0,included:true,name:'Nákup vynechaný',text:'Pri dokončení roka bez ďalších volieb sa tento nákup neuskutočnil.'}:e)};
+  let completed={...run,rescue:run.rescue||{kind:'none'},events:run.events.map(e=>e.decision==='pending'?{...e,type:'covered',decision:'declined',amount:0,included:true,name:'Nákup vynechaný',text:'Tento nákup sa pri preskočení roka vynechal.'}:e)};
   if(run.taxRefund?.decision==='pending')completed.taxRefund={...run.taxRefund,decision:'keep'};
   if(projection){const month=crisisMonth(projection,completed);if(month>=0)completed=activateCrisis(completed,projection.days.filter(day=>day.month===month).at(-1));}
   return completed;

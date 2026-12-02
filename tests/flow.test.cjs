@@ -9,7 +9,7 @@ test('podoba sa volí na úvode a drží sa aj pri opakovaní mesiaca',()=>{
  h.click('gender',{character:'jozko',gender:'female'});assert.match(html(),/jozka.png/);assert.match(html(),/Jožka/);
  h.click('choose-character',{character:'jozko'});assert.match(html(),/<h2>Jožka<\/h2>/);
  assert.doesNotMatch(html(),/flow-progress|data-action="gender"/);
- assert.match(html(),/Nastav správanie svojej postavy/);
+ assert.match(html(),/Nastav rozpočet postavy/);
  h.input({dataset:{characterField:'income'},value:'1500'});h.input({dataset:{characterField:'reserve'},value:'500'});h.input({dataset:{characterField:'future'},value:'80'});h.input({dataset:{characterField:'discipline'},value:'6'});
  h.click('character-start');h.click('skip');const balances=renderedBalances(html());
  h.click('character-retry');assert.match(html(),/<h2>Jožka<\/h2>/);assert.doesNotMatch(html(),/data-action="gender"|data-character-field="income"/);assert.match(html(),/1\s100/);assert.match(html(),/value="500"/);assert.match(html(),/value="80"/);
@@ -21,7 +21,7 @@ test('postava prejde mesiacom, zmena správania zachová externé udalosti a vla
  h.click('choose-character',{character:'janka'});assert.match(html(),/<h2>Janka<\/h2>/);
  assert.match(html(),/Ako často sa bude držať svojho rozpočtu\?/);
  h.input({dataset:{characterField:'future'},value:'100'});assert.match(h.node('#character-budget-summary').innerHTML,/Do rezervy/);
- h.click('character-start');for(let i=0;i<3;i++)h.click('reveal');h.click('skip');assert.match(html(),/Január za tebou/);
+ h.click('character-start');for(let i=0;i<3;i++)h.click('reveal');h.click('skip');assert.match(html(),/Január postavy/);
  h.click('character-retry');assert.match(html(),/Zopakovať mesiac s novým plánom/);
  const plan=h.node('#character-budget-summary').innerHTML,basket=h.node('#character-basket').innerHTML;
  assert.doesNotMatch(plan,/Nákupy nad plán/i);
@@ -66,10 +66,12 @@ test('vyhodnotenie zakrúžkuje pôvodnú voľbu a zachová význam škály v ob
   assert.ok(html.includes(`--discipline-position:${percent}%`));
   assert.ok(html.includes(`class="discipline-answer">${label}</strong>`));
   assert.ok(html.includes(profile?'Ako často sa ho držala?':'Ako často sa ho podľa teba ľudia držia?'));
-  assert.ok(html.includes(profile?'<span>Takmer nikdy</span><span>Vždy</span>':'<span>Takmer vôbec</span><span>Takmer vždy</span>'));
+  assert.match(html,/Aj s plánom občas na niečo zabudneme/);
+ assert.ok(html.includes(profile?'<span>Takmer nikdy</span><span>Vždy</span>':'<span>Takmer vôbec</span><span>Takmer vždy</span>'));
   if(!profile){
-   h.click('money-mindset');
-   assert.match(h.node('#info-dialog').innerHTML,/Psychológia našich peňazí/);
+   h.click('read-identity');
+   assert.match(h.node('#financial-identity').innerHTML,/V hre si si na svojom rozpočte vyskúšal/);
+   h.click('close-identity');
   }
  }
 });
@@ -79,63 +81,56 @@ test('amulet reaguje na odkladanie, drží sa postavy počas hry a význam odkry
  h.click('choose-character',{character:'ferko'});
  assert.match(portrait.innerHTML,/data-money-amulet="split"/);
  assert.match(portrait.innerHTML,/amulet-winged-euro.*amulet-vault-wheel/);
- for(const [value,state] of [[0,'strong-today'],[10,'strong-today'],[40,'today'],[50,'split'],[60,'later'],[100,'strong-later'],[90,'strong-later']]){
+ for(const [value,state] of [[0,'today'],[30,'today'],[40,'split'],[60,'split'],[70,'later'],[100,'later'],[90,'later']]){
   h.input({dataset:{characterField:'future'},value:String(value)});
   assert.ok(portrait.innerHTML.includes(`data-money-amulet="${state}"`));
-  assert.equal(portrait.innerHTML.includes('data-amulet-highlight="true"'),value===0||value===100);
+  assert.match(portrait.innerHTML,/aria-label="Odznak postavy"/);
  }
  assert.doesNotMatch(portrait.innerHTML,/Sporič|Míňač/);
  assert.equal(header.innerHTML,'');
+ h.input({dataset:{characterField:'future'},value:'70'});
  h.click('character-start');
- assert.match(header.innerHTML,/data-money-amulet="strong-later"/);
+ assert.match(header.innerHTML,/data-money-amulet="later"/);
  assert.doesNotMatch(header.innerHTML,/Sporič|Míňač/);
  h.click('screen-back');assert.equal(header.hidden,true);
  h.click('screen-forward');assert.equal(header.hidden,false);
  h.click('skip');h.click('rest');h.click('skip');
  assert.doesNotMatch(journey.innerHTML,/amulet-debrief/);
  h.click('results');
- assert.match(journey.innerHTML,/<h2 id="amulet-debrief-title">Tvoja finančná tendencia<\/h2>/);
- assert.match(journey.innerHTML,/<div class="tendency-copy">\s*<h3 class="tendency-result">Výrazný sporič<\/h3>\s*<p>Na začiatku/);
- assert.match(journey.innerHTML,/class="tendency-center">STRED/);
- assert.match(journey.innerHTML,/class="tendency-scale"/);
- assert.match(journey.innerHTML,/--tendency-position:100%/);
- assert.match(journey.innerHTML,/<strong>Míňač<\/strong>/);
- assert.match(journey.innerHTML,/<strong>Sporič<\/strong>/);
- assert.match(journey.innerHTML,/<strong>Napoly<\/strong>/);
- assert.match(journey.innerHTML,/väčší dôraz na odkladanie \(90 zo 100\)/);
- assert.match(journey.innerHTML,/data-action="money-mindset"/);
- h.click('money-mindset');
- const dialog=h.node('#info-dialog');
+ assert.match(journey.innerHTML,/<h2 id="amulet-debrief-title">Čo prezradil Ferkov odznak/);
+ assert.match(journey.innerHTML,/debrief-character[^]*ferko.png/);
+ assert.match(journey.innerHTML,/Na začiatku roka si pre Ferka zvolil[^]*Každý mesiac tak plánoval odložiť 476\s€/);
+ assert.match(journey.innerHTML,/70 % odkladať a 30 % využiť na radosti/);
+ assert.match(journey.innerHTML,/class="debrief-identity"[^]*<strong>finančná identita<\/strong>/);
+ assert.doesNotMatch(journey.innerHTML,/Na konci roka mal v rezerve/);
+ assert.doesNotMatch(journey.innerHTML,/tendency-scale|Míňač|Sporič|Napoly|debrief-badges/);
+ const result=journey.innerHTML;
+ assert.match(result,/data-action="read-identity" aria-controls="financial-identity" aria-haspopup="dialog"/);
+ assert.doesNotMatch(result,/data-action="money-mindset"|Čo ak mi chýbajú peniaze|id="financial-identity"|Kto si, keď ide o peniaze/);
+ assert.match(result,/class="next-questions"[^]*<\/div><\/section>\s*<section class="final-follow-up"/);
+ h.click('read-identity');
+ const dialog=h.node('#financial-identity');
  assert.equal(dialog.open,true);
- assert.match(dialog.innerHTML,/Psychológia našich peňazí/);
- assert.match(dialog.innerHTML,/money mindset/);
- assert.match(dialog.innerHTML,/Rozumiem/);
- h.click('close-info');assert.equal(dialog.open,false);
+ assert.match(dialog.innerHTML,/data-action="close-identity"[^>]*autofocus/);
+ assert.match(dialog.innerHTML,/class="identity-scroll" tabindex="0"/);
+ assert.match(dialog.innerHTML,/class="identity-map-stage"[^]*class="identity-matrix"[^]*class="identity-map"/);
+ for(const key of ['own','exploring','borrowed','diffuse'])assert.match(dialog.innerHTML,new RegExp('class="identity-swatch identity-'+key+'"'));
+
+ for(const text of ['Kto si, keď ide o peniaze','Ako si vytvárame vlastný prístup k peniazom','Prevzatá identita','Dosiahnutá identita','Difúzna identita','Hľadanie identity','4 960 mladých dospelých','3 925 účastníkov','CC BY 4.0','30 minút na svoje peniaze'])assert.ok(dialog.innerHTML.includes(text),text);
+ h.click('close-identity');
+ assert.equal(dialog.open,false);
+ assert.equal(journey.innerHTML,result);
+ h.click('read-identity');assert.equal(dialog.open,true);
+ h.click('close-identity');
+ assert.notEqual(h.node('#info-dialog').open,true);
  h.click('home');h.click('begin');assert.equal(header.hidden,true);
-});
-test('amulet sa zmení až po dobrovoľnom uskromnení alebo potvrdení turba',()=>{
- const amulet=require('../money-amulet'),run={crisis:{date:'2027-03-31'},turbo:{date:'2027-06-30',enabled:false}};
- assert.equal(amulet.atDate(0,run,'2027-03-30').id,'strong-today');
- assert.equal(amulet.atDate(0,run,'2027-03-31').id,'strong-today');
- assert.equal(amulet.atDate(90,run,'2027-03-31').id,'strong-later');
- assert.equal(amulet.atDate(0,run,'2027-06-30').id,'strong-today');
- run.reservePlan={date:'2027-04-30',share:0,cutJoy:true};
- assert.equal(amulet.atDate(50,run,'2027-04-29').id,'split');
- assert.equal(amulet.atDate(50,run,'2027-04-30').id,'later');
- assert.equal(amulet.atDate(79,run,'2027-04-30').id,'later');
- assert.equal(amulet.atDate(80,run,'2027-04-29').id,'later');
- assert.equal(amulet.atDate(80,run,'2027-04-30').id,'strong-later');
- assert.equal(amulet.atDate(90,run,'2027-04-30').id,'strong-later');
- run.turbo.enabled=true;
- assert.equal(amulet.atDate(0,run,'2027-06-29').id,'later');
- assert.equal(amulet.atDate(0,run,'2027-06-30').id,'strong-later');
 });
 function harness({reduced=true,clock=false,motion=false,scenario=null}={}){
  let motionFrame=null,motionBusy=false;
  let time=0,timerId=0;const timers=new Map();
  const nodes=new Map(),handlers={},sounds=[];
  const location={href:"https://example.test/rozpocet/?demo=1#vysledok",replace(url){this.destination=url;}};
- const node=s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',querySelector:selector=>node(selector),querySelectorAll:()=>[],style:{setProperty(name,value){this[name]=value;}},classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},focus(){},scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;}});return nodes.get(s);};
+ const node=s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',querySelector:selector=>node(selector),querySelectorAll:()=>[],style:{setProperty(name,value){this[name]=value;}},classList:{add(){},remove(){},toggle(){}},setAttribute(){},addEventListener(){},focus(){this.focused=true;},scrollIntoView(){this.scrolled=true;},showModal(){this.open=true;},close(){this.open=false;}});return nodes.get(s);};
  const document={querySelector:node,querySelectorAll:()=>[],addEventListener:(n,f)=>handlers[n]=f};
  const context={YearChoices:require('../year-choices'),YearJourney:require('../year-journey'),SimulationSound:{create:()=>({muted:false,unlock(){},play:kind=>sounds.push(kind),toggle(){this.muted=!this.muted;}})},JourneyInsights:require('../journey-insights'),BudgetReceipt:require('../receipt'),BudgetCharacters:require('../characters'),BudgetEngine:require('../engine'),YearEngine:require('../year-engine'),BudgetAdvice:require('../final-content'),document,window:{location,scrollTo(){},addEventListener(){}},URL,matchMedia:()=>({matches:reduced,addEventListener(){}}),crypto:require('node:crypto').webcrypto,setTimeout:(fn,delay)=>{if(!clock)return 0;timers.set(++timerId,{fn,at:time+delay});return timerId;},clearTimeout:id=>timers.delete(id),console};
  if(scenario)context.BudgetCharacters={...context.BudgetCharacters,scenario};
@@ -172,14 +167,14 @@ test('zmena nastavenia po návrate zruší uložený ďalší priebeh',()=>{
  h.input({dataset:{characterField:'reserve'},value:'0'});
  assert.doesNotMatch(h.node('#screen-navigation').innerHTML,/screen-forward/);
  h.click('character-start');
- assert.match(h.node('#journey').innerHTML,/Odhaľ mesačný výdavok/);
+ assert.match(h.node('#journey').innerHTML,/Odkryť januárovú udalosť/);
  assert.match(h.node('#journey').innerHTML,/data-balance="reserve" data-value="0"/);
 });
 test('celý postup od úvodu po výsledok a opakovanie bez zmeny udalostí',()=>{
  const h=harness(),html=()=>h.node('#journey').innerHTML;
- assert.match(html(),/Výplata príde/);h.click('begin');assert.match(html(),/Predvyplnené údaje sú vymyslené/);h.submit();assert.match(html(),/disabled/);h.input({id:'discipline-scale',value:'6'});h.click('start-year');
+ assert.match(html(),/Výplata príde/);h.click('begin');assert.match(html(),/Predvyplnené sumy sú príklad/);h.submit();assert.match(html(),/disabled/);h.input({id:'discipline-scale',value:'6'});h.click('start-year');
  const balances=()=>renderedBalances(html());const initial=balances();
- assert.equal(balances(),initial);assert.doesNotMatch(html(),/prediction/);assert.match(html(),/Odhaľ mesačný výdavok/);
+ assert.equal(balances(),initial);assert.doesNotMatch(html(),/prediction/);assert.match(html(),/Odkryť januárovú udalosť/);
  const cards=revealedEvents(html());
  h.click('skip');assert.notEqual(balances(),initial);h.click('rest');h.click('skip');h.click('results');assert.match(html(),/Čo ukázal tvoj rok/);
  h.click('retry');h.submit();for(let i=0;i<3;i++)h.click('reveal');assert.equal(revealedEvents(html()),cards);assert.match(html(),/payment-stream/);
@@ -223,9 +218,9 @@ test('záver zohľadní návrat z mínusu, rast rezervy aj pretrvávajúci nedos
   const h=harness({scenario:(b,d)=>({year:2027,seed:3,answer:d,events})});
   h.click('choose-character',{character:'ferko'});h.click('character-start');h.click('skip');h.click('rest');h.click('skip');h.click('results');
   const outcome=h.node('#journey').innerHTML.match(/<p class="final-outcome">([^<]+)<\/p>/)?.[1];
-  if(recoveryDate==='2027-01-20')assert.match(outcome,/^Rezerva výrazne narástla, o 437,40\s€\. Z mínusu si sa do konca roka dostal\.$/);
-  else if(recoveryDate)assert.match(outcome,/^Rezerva sa znížila o [\d\s,]+€\. Pri niektorých výdavkoch ti peniaze chýbali\.$/);
-  else assert.match(outcome,/^Na konci roka ti ešte chýbalo 9\s371,66\s€\.$/);
+  if(recoveryDate==='2027-01-20')assert.match(outcome,/^Rezerva výrazne narástla, o [\d\s,]+€\. Do konca roka sa rozpočet dostal z mínusu\.$/);
+  else if(recoveryDate)assert.match(outcome,/^Rezerva sa znížila o [\d\s,]+€\. Niektoré platby počas roka nemali krytie\.$/);
+  else assert.match(outcome,/^Na konci roka v rozpočte chýbalo [\d\s,]+€\.$/);
  }
 });
 
@@ -237,13 +232,13 @@ test('koncový bod grafu ukazuje bežný účet a kategórie pribudnú pri prehr
  assert.ok(Number.isFinite(Number(checking)));assert.match(html,/class="month-finale"/);assert.doesNotMatch(html,/category-legend/);assert.match(html,/Účtenka za január/);assert.match(html,/Potraviny/);assert.match(html,/Telefón/);
  assert.match(html,/class="receipt-purchases".*Týždenný nákup potravín/);
 });
-test('nový záver zobrazí tri zostatky, porovnanie a tri funkčné modálne okná',()=>{
+test('nový záver zobrazí tri zostatky, porovnanie a dva dialógy s odkazom na finančnú identitu',()=>{
  const h=harness();h.click('begin');h.submit();h.input({id:'discipline-scale',value:'6'});h.click('start-year');for(let i=0;i<3;i++)h.click('reveal');h.click('skip');h.click('rest');h.click('skip');h.click('results');
  const html=h.node('#journey').innerHTML;
  assert.match(html,/class="final-hero"/);for(const key of ['checking','reserve','future'])assert.ok(html.includes('data-final-balance="'+key+'"'));
  assert.equal((html.match(/data-balance-trend=/g)||[]).length,2);assert.match(html,/data-balance-trend="reserve"/);assert.match(html,/data-balance-trend="future"/);assert.doesNotMatch(html,/data-balance-trend="checking"|NaN/);
- assert.match(html,/Na začiatku/);assert.match(html,/Na konci/);assert.equal((html.match(/class="final-pocket-grid"/g)||[]).length,1);assert.doesNotMatch(html,/class="before-after"|class="final-balances"|januárovú mzdu/);assert.equal((html.match(/data-action="advice"/g)||[]).length,3);
- for(const key of ['saving','spending','shortage']){h.click('advice',{advice:key});assert.equal(h.node('#info-dialog').open,true);assert.match(h.node('#info-dialog').innerHTML,/SKÚS JEDNU VEC/);h.click('close-info');assert.equal(h.node('#info-dialog').open,false);assert.equal(h.node('#journey').innerHTML,html);}
+ assert.match(html,/Na začiatku/);assert.match(html,/Na konci/);assert.equal((html.match(/class="final-pocket-grid"/g)||[]).length,1);assert.doesNotMatch(html,/class="before-after"|class="final-balances"|januárovú mzdu/);assert.equal((html.match(/data-action="advice"/g)||[]).length,2);
+ for(const key of ['saving','spending']){h.click('advice',{advice:key});assert.equal(h.node('#info-dialog').open,true);assert.match(h.node('#info-dialog').innerHTML,/SKÚS JEDNU VEC/);h.click('close-info');assert.equal(h.node('#info-dialog').open,false);assert.equal(h.node('#journey').innerHTML,html);}
  h.click('retry');h.submit();for(let i=0;i<3;i++)h.click('reveal');h.click('skip');h.click('rest');h.click('skip');h.click('results');assert.match(h.node('#journey').innerHTML,/Pred úpravou/);assert.match(h.node('#journey').innerHTML,/Po úprave/);
 });
 test('prasknuté potrubie ukáže škodu podľa toho, či hráč zapol poistenie',()=>{
@@ -276,7 +271,7 @@ test('nové poradie formulára, stav simulácie a úvod celého roka',()=>{
  h.click('reveal');for(let i=0;i<3;i++)h.click('next-event');
  assert.match(h.node('#journey').innerHTML,/Pozastaviť mesiac/);
  html=h.node('#journey').innerHTML;assert.match(html,/Pozastaviť mesiac/);assert.match(html,/simulation-spinner/);assert.match(html,/payment-stage/); assert.match(html,/receipt-list/);
- h.click('skip');h.click('rest');assert.equal(h.node('#year-intro').open,true);assert.match(h.node('#year-intro').innerHTML,/ako by sa vyvíjal/);
+ h.click('skip');h.click('rest');assert.equal(h.node('#year-intro').open,true);assert.match(h.node('#year-intro').innerHTML,/Čo prinesie/);
 });
 
 test('kratší úvod pripraví február s januárovými zostatkami a bez ďalšej pauzy ho spustí',()=>{
@@ -300,7 +295,7 @@ test('január má jediný hlavný zostatok, účtenku bez presunov medzi nákupm
  assert.doesNotMatch(html,/annual-available|three-balances|category-legend|balance-explain|class="moment"|UŽ PREŠLO ÚČTOM/);
  assert.match(html,/payment-stream/);assert.doesNotMatch(html,/SPOLU MINUTÉ/);
  for(let i=0;i<3;i++)h.click('reveal');h.click('skip');html=h.node('#journey').innerHTML;
- assert.match(html,/JANUÁR VYBAVENÝ/);assert.match(html,/31 \/ 31 dní/);assert.match(html,/SPOLU MINUTÉ/);
+ assert.match(html,/JANUÁR VYBAVENÝ/);assert.match(html,/Všetky januárové platby/);assert.match(html,/SPOLU MINUTÉ/);
  assert.match(html,/<p class="receipt-period">01\. – 31\. 01\. 2027<\/p>/);
  assert.match(html,/data-receipt-amount="total"[^>]*>[^<]+,\d{2}\s€<\/strong>/);
  assert.doesNotMatch(html,/data-month-disclosure="events"|debrief-cause|guess-result/);
@@ -309,12 +304,14 @@ test('január má jediný hlavný zostatok, účtenku bez presunov medzi nákupm
 });
 
 
-test('postava má pevný príjem, skryté predvoľby a rezervu 0 až 1000 eur po stovkách',()=>{
+test('postava má pevný príjem a rezervu 0 až 1000 eur po stovkách',()=>{
  const h=harness();h.click('choose-character',{character:'ferko'});
  const html=h.node('#journey').innerHTML;
- assert.match(html,/<div class="preset-section" hidden>/);
+ assert.doesNotMatch(html,/preset-section/);
  assert.doesNotMatch(html,/data-character-field="income"/);
  assert.match(html,/data-character-field="reserve" type="range" min="0" max="1000" step="100" value="1000"/);
+ assert.match(html,/<\/aside><div class="trait-panel">[^]*id="character-goalShare"[^]*id="character-insurance" type="checkbox"[^]*id="character-budget-summary"/);
+
  const summary=h.node('#character-budget-summary').innerHTML;
  h.input({dataset:{characterField:'income'},value:'3000'});
  assert.equal(h.node('#character-budget-summary').innerHTML,summary);
@@ -334,10 +331,10 @@ test('odkladanie aktualizuje mesačný pás a košík priamo na obrazovke',()=>{
  assert.equal((initial.match(/<path /g)||[]).length,8);
  assert.match(initial,/Bývanie a energie/);assert.match(initial,/Potraviny/);
  h.input({dataset:{characterField:'future'},value:'100'});
- assert.match(h.node('[data-allocation-value="save"]').textContent,/270/);
- assert.match(h.node('[data-allocation-value="future"]').textContent,/270/);
- assert.match(h.node('[data-allocation-value="joy"]').textContent,/140/);
- assert.equal(h.node('[data-allocation-segment="save"]').style.width,'16.875%');
+ assert.match(h.node('[data-allocation-value="save"]').textContent,/340/);
+ assert.match(h.node('[data-allocation-value="future"]').textContent,/340/);
+ assert.match(h.node('[data-allocation-value="joy"]').textContent,/^0\s€/);
+ assert.equal(h.node('[data-allocation-segment="save"]').style.width,'21.25%');
  const updated=h.node('#character-basket').innerHTML;
  assert.notEqual(updated,initial);assert.doesNotMatch(updated,/NaN|undefined/);
  assert.match(updated,/520/);assert.match(updated,/270/);
@@ -349,7 +346,7 @@ test('sporenie na budúcnosť má vlastné nastavenie, rozdelenie aj zachovaný 
  assert.match(h.node('#character-budget-summary').innerHTML,/Na budúcnosť/);
  h.input({dataset:{characterField:'goalShare'},value:'100'});
  assert.match(h.node('[data-allocation-value="save"]').textContent,/0/);
- assert.match(h.node('[data-allocation-value="future"]').textContent,/270/);
+ assert.match(h.node('[data-allocation-value="future"]').textContent,/340/);
  h.click('character-start');h.click('skip');h.click('character-retry');
  assert.match(h.node('#journey').innerHTML,/data-character-field="goalShare"[^>]*value="100"/);
  h.input({dataset:{characterField:'future'},value:'0'});assert.equal(h.node('#character-goalShare').disabled,true);
@@ -358,9 +355,9 @@ test('sporenie na budúcnosť má vlastné nastavenie, rozdelenie aj zachovaný 
 test('obe obálky sú viditeľné aj pri nule počas januára, v jeho výsledku aj pri ročnom kruhu',()=>{
  const h=harness(),html=()=>h.node('#journey').innerHTML;
  h.click('choose-character',{character:'ferko'});h.input({dataset:{characterField:'goalShare'},value:'0'});h.click('character-start');
- assert.match(html(),/class="pocket-future" data-balance="future" data-value="0"/);assert.match(html(),/Platby: účet → rezerva/);
+ assert.match(html(),/class="pocket-future" data-balance="future" data-value="0"/);assert.match(html(),/Najprv sa platí z účtu/);
  h.click('skip');assert.match(html(),/class="pocket-future" data-balance="future" data-value="0"/);assert.match(html(),/Odložené na budúcnosť/);
- h.click('rest');assert.match(html(),/Na budúcnosť <strong data-year-pocket="future">0/);assert.match(html(),/Budúcnosť sa automaticky nepoužíva/);
+ h.click('rest');assert.match(html(),/Na budúcnosť <strong data-year-pocket="future">0/);assert.match(html(),/Peniaze na budúcnosť ostávajú bokom/);
  assert.doesNotMatch(html(),/Účet \+ rezerva \+ budúcnosť/);
 });
 
@@ -378,7 +375,7 @@ test('stručný výsledok umožní opakovanie bez odhadov a medzikrokov',()=>{
 test('každá z troch kariet drží pozornosť sama a náhľad nemení účet',()=>{
  const h=harness({reduced:false});h.click('choose-character',{character:'ferko'});h.click('character-start');
  const initial=renderedBalances(h.node('#journey').innerHTML),ids=[];
- assert.notEqual(h.node('#event-reveal').open,true);assert.match(h.node('#journey').innerHTML,/Odhaľ mesačný výdavok/);
+ assert.notEqual(h.node('#event-reveal').open,true);assert.match(h.node('#journey').innerHTML,/Odkryť januárovú udalosť/);
  h.click('play');assert.equal(renderedBalances(h.node('#journey').innerHTML),initial);
  h.click('reveal');
  for(let i=1;i<=3;i++){
@@ -442,7 +439,7 @@ test('rozhodovacie okno drží rok, teraz nie pokračuje a pôžička ostane vid
  assert.equal(h.motion().points[0].checking,shortage.checking);
  if(h.checkpoint('purchase')){assert.match(h.node('#year-decision').innerHTML,/Áno, kúpiť/);assert.match(h.node('#year-decision').innerHTML,/Teraz nie/);h.click('year-decline');assert.equal(h.node('#year-decision').open,false);}
  h.click('skip');h.click('results');assert.match(html(),/class="final-debt"/);assert.match(html(),/Účet \+ rezerva − dlh/);assert.match(html(),/Požičané peniaze nie sú zárobok/);
- assert.match(html(),/year-loan-warning/);assert.match(html(),/12 mesačných splátok približne po/);assert.match(html(),/navyše za celú pôžičku/);assert.match(html(),/Vrátiš celkom/);assert.match(html(),/nie je ďalší mesačný poplatok/);assert.match(html(),/Pri financovaní radostí/);
+ assert.match(html(),/year-loan-warning/);assert.match(html(),/12 mesačných splátok približne po/);assert.match(html(),/navyše za celú pôžičku/);assert.match(html(),/Spolu vráti/);assert.match(html(),/nie je ďalší mesačný poplatok/);assert.match(html(),/Zážitok kúpený na pôžičku/);
  h.click('retry');h.click('character-start');h.click('skip');h.click('rest');
  assert.doesNotMatch(html(),/year-debt-strip/);
  h.click('skip');h.click('results');assert.doesNotMatch(html(),/year-loan-warning/);
@@ -474,9 +471,9 @@ test('dva záporné mesiace otvoria jediný úsporný krok a po ňom je zmena v�
  const modal=h.node('#year-decision').innerHTML;
  assert.equal((modal.match(/data-action=/g)||[]).length,1);assert.match(modal,/Zapnúť úsporný režim/);assert.match(modal,/Dva mesiace po sebe/);assert.match(modal,/<s>/);
  h.click('skip');assert.equal(h.node('#year-decision').open,true);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="strong-today"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="today"/);
  h.click('year-crisis');assert.equal(h.node('#year-decision').open,false);assert.match(h.node('#journey').innerHTML,/year-austerity-impact/);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="strong-today"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="today"/);
  assert.equal(h.motion().points.filter(p=>p.checkpoint?.kind==='crisis').length,0);
  let nextOffer;
  for(let i=0;i<10&&!nextOffer;i++){h.click('play');if(h.checkpoint('turbo'))h.click('year-turbo',{enabled:'no'});nextOffer=h.checkpoint('purchase');}
@@ -484,7 +481,7 @@ test('dva záporné mesiace otvoria jediný úsporný krok a po ňom je zmena v�
  assert.doesNotMatch(h.node('#year-decision').innerHTML,/Nemáme peniaze, musíme šetriť|data-action="year-buy" disabled/);
  const unchanged=h.node('#journey').innerHTML;
  h.click('year-buy');assert.equal(h.node('#year-decision').open,true);
- assert.equal(h.node('#year-money-tooltip').textContent,'Nemáme peniaze, musíme šetriť.');assert.equal(h.node('#year-money-tooltip').hidden,false);
+ assert.equal(h.node('#year-money-tooltip').textContent,'Na tento nákup nestačí účet ani rezerva.');assert.equal(h.node('#year-money-tooltip').hidden,false);
  assert.equal(h.node('#journey').innerHTML,unchanged);assert.match(h.node('#year-decision').innerHTML,/data-action="year-buy"/);assert.doesNotMatch(h.node('#year-decision').innerHTML,/Rozumiem, teraz nie/);
  h.click('year-decline');assert.equal(h.node('#year-decision').open,false);
 });
@@ -499,12 +496,15 @@ test('ponuka turba počká na voľbu a nadviaže na rovnaký zostatok bez novéh
   if(h.checkpoint('purchase'))h.click('year-decline');if(h.checkpoint('crisis'))h.click('year-crisis');turbo=h.checkpoint('turbo');
  }
  assert.ok(turbo);assert.equal(h.node('#year-decision').open,true);
- assert.match(h.node('#year-decision').innerHTML,/Zapnúť turbo režim/);assert.match(h.node('#year-decision').innerHTML,/Pokračovať pomalšie s doterajším rozpočtom/);
- assert.match(h.node('#year-decision').innerHTML,/náklady záporného účtu.*nepripočítavame/);
+ assert.match(h.node('#year-decision').innerHTML,/Zapnúť turbo režim/);assert.match(h.node('#year-decision').innerHTML,/Nechať úsporný režim/);
+ assert.match(h.node('#year-decision').innerHTML,/náklady za mínus na účte nepripočítava/);
  h.click('year-turbo',{enabled:'yes'});assert.equal(h.node('#year-decision').open,false);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="strong-later"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="later"/);
  assert.match(h.node('#journey').innerHTML,/TURBO REŽIM/);assert.equal(h.motion().points[0].checking,turbo.checking);
  assert.equal(h.motion().points.filter(p=>p.checkpoint?.kind==='turbo').length,0);
+ h.click('skip');h.click('results');
+ assert.match(h.node('#journey').innerHTML,/aria-label="Okrídlené euro"[^]*V januári[^]*aria-label="Trezor"[^]*Po zmene/);
+ assert.match(h.node('#journey').innerHTML,/si zapol turbo/);
 });
 
 test('ročné zhodnotenie ukáže skutočný bonus rezervy a pri nulovej rezerve ho nevymyslí',()=>{
@@ -537,7 +537,7 @@ test('dostupný nákup v turbo režime najprv zmení tlačidlo a až druhý klik
  assert.ok(turbo&&purchase);assert.ok(purchase.checking+purchase.reserve>=120000);
  const balances=h.node('#journey').innerHTML,sounds=[...h.sounds];
  h.click('year-buy');assert.equal(h.node('#year-decision').open,true);assert.equal(h.node('#journey').innerHTML,balances);assert.deepEqual(h.sounds,sounds);
- assert.equal(h.node('#year-decision [data-action="year-buy"]').textContent,'Skutočne? 🤦');
+ assert.equal(h.node('#year-decision [data-action="year-buy"]').textContent,'Potvrdiť nákup');
  h.click('year-buy');assert.equal(h.node('#year-decision').open,false);assert.equal(h.sounds.filter(s=>s==='expense').length,sounds.filter(s=>s==='expense').length+1);
  const settled=h.node('#journey').innerHTML;h.click('year-buy');assert.equal(h.node('#journey').innerHTML,settled);
 });
@@ -549,38 +549,38 @@ test('plná rezerva otvorí percentá, náhľad reaguje na slider a voľba pokra
  for(let i=0;i<10&&!full;i++){h.click('play');full=h.checkpoint('reserve');}
  assert.ok(full);assert.equal(h.node('#year-decision').open,true);assert.match(h.node('#year-decision').innerHTML,/3 mesiace plánovaných výdavkov/);
  assert.match(h.node('#year-decision').innerHTML,/Pokračovať v budovaní rezervy/);
- h.input({id:'year-reserve-share',value:'100'});assert.match(h.node('#year-reserve-preview').innerHTML,/100 % na budúcnosť/);assert.match(h.node('#year-reserve-preview').innerHTML,/Rezerva 0/);assert.match(h.node('#year-reserve-preview').innerHTML,/540/);
+ h.input({id:'year-reserve-share',value:'100'});assert.match(h.node('#year-reserve-preview').innerHTML,/100 % na budúcnosť/);assert.match(h.node('#year-reserve-preview').innerHTML,/Rezerva 0/);assert.match(h.node('#year-reserve-preview').innerHTML,/680/);
  h.click('year-reserve',{kind:'redirect'});assert.equal(h.node('#year-decision').open,false);assert.equal(h.motion().points[0].reserve,full.reserve);
  assert.match(h.node('#journey').innerHTML,/100 % ďalších vkladov/);assert.equal(h.motion().points.filter(p=>p.checkpoint?.kind==='reserve').length,0);
 });
 
-test('odkladanie na budúcnosť pri nízkej rezerve ukáže hviezdu a ponúkne posilniť rezervu',()=>{
+test('odkladanie na budúcnosť pri nízkej rezerve ponúkne posilniť rezervu a nezmení odznak',()=>{
  const h=harness({reduced:false,motion:true,scenario:(b,d,seed)=>({year:2027,seed,answer:d,events:[]})});
  h.click('choose-character',{character:'janka'});
  h.input({dataset:{characterField:'goalShare'},value:'100'});
  h.click('character-start');h.click('skip');h.click('rest');h.click('play');
  assert.ok(h.checkpoint('reserve-review'));
  assert.match(h.node('#year-decision').innerHTML,/Teraz posilniť rezervu/);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="future"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
  h.click('year-reserve-review',{enabled:'yes'});
  assert.equal(h.node('#year-decision').open,false);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="later"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
  h.click('skip');h.click('results');
- assert.match(h.node('#journey').innerHTML,/Časť vkladov na budúcnosť si presmeroval do rezervy/);
+ assert.match(h.node('#journey').innerHTML,/Časť ďalších vkladov na budúcnosť si jej dočasne presmeroval do rezervy/);
 });
 
-test('Napoly dostane možnosť uskromniť sa už pred naplnením rezervy',()=>{
+test('Pri rozdelení 50 na 50 postava dostane možnosť uskromniť sa už pred naplnením rezervy',()=>{
  const h=harness({reduced:false,motion:true,scenario:(b,d,seed)=>({year:2027,seed,answer:d,events:[]})});
  h.click('choose-character',{character:'ferko'});
  h.click('character-start');h.click('skip');h.click('rest');
  let review;
  for(let i=0;i<8&&!review;i++){h.click('play');review=h.checkpoint('joy-review');}
  assert.ok(review);assert.equal(review.date,'2027-03-31');
- assert.equal(review.reserve,139000);
+ assert.equal(review.reserve,151000);
  assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
  h.click('year-joy-review',{enabled:'yes'});
  assert.equal(h.node('#year-decision').open,false);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="later"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
 });
 
 test('aprílový preplatok zastaví prehrávanie a umožní odložiť 50 eur na budúcnosť',()=>{
@@ -591,15 +591,37 @@ test('aprílový preplatok zastaví prehrávanie a umožní odložiť 50 eur na 
  let refund;
  for(let i=0;i<9&&!refund;i++){h.click('play');refund=h.checkpoint('tax-refund');}
  assert.ok(refund);assert.equal(refund.date,'2027-04-12');
- assert.match(h.node('#year-decision').innerHTML,/Vrátili ti preplatok na dani/);
+ assert.match(h.node('#year-decision').innerHTML,/Postava dostala daňový preplatok/);
  assert.match(h.node('#year-decision').innerHTML,/Odložím 50\s€ na budúcnosť/);
  h.click('year-tax-refund',{kind:'save'});
  assert.equal(h.node('#year-decision').open,false);
  assert.ok(h.motion().points.some(point=>point.date===refund.date&&point.future===refund.future+5000));
  assert.ok(h.sounds.includes('transfer'));
+ h.click('skip');h.click('results');
+ assert.match(h.node('#journey').innerHTML,/Každý mesiac tak plánoval odložiť 408\s€\.[^]*Keď prišiel daňový preplatok, odložil si z neho 50\s€ na budúcnosť\. Odznak zostal rovnaký/);
 });
 
-test('pri veľkej rezerve sa dá uskromniť a zmeniť amulet Napoly na Sporiča',()=>{
+test('lístok zaplatený aj z rezervy sa ukáže v príbehu spolu s pôvodným odznakom',()=>{
+ const scenario=(b,d)=>({year:2027,seed:23,answer:d,events:[
+  {id:'choice-2',date:'2027-03-30',type:'choice',decision:'pending',amount:0}
+ ]});
+ const h=harness({reduced:false,motion:true,scenario});
+ h.click('choose-character',{character:'ferko'});
+ h.input({dataset:{characterField:'future'},value:'40'});
+ h.click('character-start');h.click('skip');h.click('rest');
+ for(let i=0;i<4&&!h.checkpoint('purchase');i++)h.click('play');
+ assert.ok(h.checkpoint('purchase'));
+ assert.match(h.node('#year-decision').innerHTML,/25,87\s€/);
+ h.click('year-buy');assert.equal(h.node('#year-decision').open,false);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
+ h.click('skip');h.click('results');
+ const html=h.node('#journey').innerHTML;
+ assert.match(html,/Každý mesiac tak plánoval odložiť 272\s€\.[^]*Za lístok na koncert zaplatil 50\s€, z toho 25,87\s€ z rezervy\. Odznak zostal rovnaký/);
+ assert.match(html,/O tomto nákupe si rozhodol raz a mesačný plán ostal rovnaký/);
+ assert.doesNotMatch(html,/debrief-badges/);
+});
+
+test('pri veľkej rezerve sa dá uskromniť aj bez zmeny symbolu',()=>{
  const h=harness({reduced:false,motion:true,scenario:(b,d,seed)=>({year:2027,seed,answer:d,events:[]})});
  h.click('choose-character',{character:'janka'});
  h.input({dataset:{characterField:'goalShare'},value:'0'});
@@ -615,9 +637,14 @@ test('pri veľkej rezerve sa dá uskromniť a zmeniť amulet Napoly na Sporiča'
  h.click('year-reserve',{kind:'cut'});
  assert.equal(h.node('#year-decision').open,false);
  assert.equal(h.motion().points[0].reserve,full.reserve);
- assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="later"/);
+ assert.match(h.node('#topbar-amulet').innerHTML,/data-money-amulet="split"/);
  h.click('skip');h.click('results');
- assert.match(h.node('#journey').innerHTML,/Zvolil si menej výdavkov na radosti/);
+ assert.match(h.node('#journey').innerHTML,/si jej znížil plán na radosti/);
+ assert.match(h.node('#journey').innerHTML,/Čo prezradil Jankin odznak/);
+ assert.match(h.node('#journey').innerHTML,/si pre Janku zvolil[^]*Polovicu z toho, čo jej zostalo[^]*Každý mesiac tak plánovala odložiť 740\s€/);
+
+ assert.match(h.node('#journey').innerHTML,/Nový plán patril do rovnakého pásma, preto odznak zostal/);
+ assert.doesNotMatch(h.node('#journey').innerHTML,/debrief-badges/);
 });
 
 test('lákavá pôžička sa vysvetlí aj po odmietnutí, bez ponuky sa vysvetlenie neukáže',()=>{

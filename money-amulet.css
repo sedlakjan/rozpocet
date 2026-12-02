@@ -11,10 +11,7 @@
 .amulet-face { fill: var(--amulet-later); }
 [data-amulet-side="today"] .amulet-face,
 .amulet-today-face { fill: var(--amulet-today); }
-[data-money-amulet="strong-today"] { --amulet-today: #cbb9f3; }
-[data-money-amulet="strong-later"] { --amulet-later: #b6ccff; }
 .amulet-outline,
-.amulet-inner-rim,
 .amulet-seam,
 .amulet-glyph {
   fill: none;
@@ -23,7 +20,6 @@
   stroke-linejoin: round;
 }
 .amulet-outline { stroke-width: 1.8; }
-.amulet-inner-rim { stroke-width: 1.4; }
 .amulet-seam { opacity: .28; }
 .amulet-glyph { stroke-width: 1.8; }
 .amulet-icon-surface { fill: #ffffff70; }
@@ -44,7 +40,7 @@
   width: min(100cqw, 100cqh);
   aspect-ratio: 1;
 }
-#portrait-amulet {
+.portrait-amulet {
   position: absolute;
   top: var(--amulet-y);
   left: var(--amulet-x);
@@ -52,10 +48,6 @@
   rotate: -9deg;
 }
 #portrait-amulet .money-amulet { width: 35px; height: 35px; }
-#portrait-amulet [data-amulet-highlight] {
-  filter: drop-shadow(0 2px 0 #092b5029) drop-shadow(0 0 4px #7b79ff73);
-}
-
 .shell:has(.topbar-amulet:not([hidden])) {
   background-color: inherit;
 }
@@ -71,63 +63,15 @@
   margin-inline-start: auto;
 }
 
-.amulet-debrief {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 18px;
-  align-items: start;
-  margin-block: 24px;
-  padding: 20px 24px;
-  border: 1px solid #dce4f1;
-  border-radius: 18px;
-  background: #f6f8ff;
-}
-.amulet-debrief .money-amulet { margin-top: 2px; }
-.amulet-debrief h2 { margin: 0 0 6px; font-size: clamp(21px, 3vw, 27px); }
-.amulet-debrief p { margin: 0; line-height: 1.55; }
-.amulet-debrief p + p { margin-top: 6px; }
-
 @media (max-width: 700px) {
   #portrait-amulet .money-amulet { width: 23px; height: 23px; }
   .topbar-amulet .money-amulet { width: 40px; height: 40px; }
-  .amulet-debrief { column-gap: 12px; padding: 16px 12px; }
-  .amulet-debrief .money-amulet { width: 37px; height: 37px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #portrait-amulet [data-amulet-highlight] { animation: portrait-amulet-breathe 4s ease-in-out infinite; }
-  @keyframes portrait-amulet-breathe {
-    50% {
-      transform: scale(1.035);
-      filter: drop-shadow(0 2px 0 #092b5029) drop-shadow(0 0 6px #7b79ffa0);
-    }
-  }
   .topbar-amulet .money-amulet { animation: amulet-arrive .28s ease-out both; }
-  [data-money-amulet="strong-today"] .amulet-winged-euro {
-    animation: amulet-coin-lift .65s ease-out;
-  }
-  [data-money-amulet="strong-today"] .amulet-wing {
-    transform-box: fill-box;
-    transform-origin: right center;
-    animation: amulet-wing-flap .65s ease-in-out;
-  }
-  [data-money-amulet="strong-later"] .amulet-vault-wheel {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: amulet-vault-turn .65s ease-in-out;
-  }
   @keyframes amulet-arrive {
     from { opacity: .65; transform: translateY(2px) scale(.92); }
     to { opacity: 1; transform: none; }
-  }
-  @keyframes amulet-coin-lift {
-    38% { transform: translateY(-1.5px); }
-  }
-  @keyframes amulet-wing-flap {
-    28%, 68% { transform: rotate(23deg); }
-    48% { transform: rotate(-8deg); }
-  }
-  @keyframes amulet-vault-turn {
-    65%, 100% { transform: rotate(120deg); }
   }
 }

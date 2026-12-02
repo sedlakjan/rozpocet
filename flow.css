@@ -135,22 +135,22 @@ body:has(.character-settings){
 }
 .character-settings .character-reserve output{color:#305bd5}
 .character-insurance>span{display:flex;flex:1;justify-content:space-between;gap:8px}
-.profile-summary .character-insurance{
+.character-settings .trait-panel .character-insurance{
  display:flex;align-items:center;cursor:pointer;
- margin-top:18px;padding:14px;min-height:68px;gap:16px;
+ margin-top:16px;padding:14px 18px;min-height:58px;gap:16px;
  border:1px solid #dce4f2;border-radius:12px;background:#fff;
  color:#092b50;font-size:15px;font-weight:600;
 }
-.profile-summary .character-insurance>span{align-items:center;min-width:0}
-.profile-summary .character-insurance input{
+.character-settings .trait-panel .character-insurance>span{align-items:center;min-width:0}
+.character-settings .trait-panel .character-insurance input{
  display:block;flex:0 0 26px;width:26px;height:26px;min-height:0;max-width:none;
  padding:0;margin:0;accent-color:#305bd5;cursor:pointer;
 }
 .character-insurance strong{font-size:16px;text-align:right;line-height:1.25;white-space:nowrap}
 .character-insurance strong small{display:block;font-size:10px;font-weight:400;margin-top:3px;color:#526580}
-.profile-summary .character-insurance:has(input:checked){border-color:#305bd5;background:#f1f5ff}
-.profile-summary .character-insurance:focus-within{outline:2px solid #305bd5;outline-offset:3px}
-@media(hover:hover){.profile-summary .character-insurance:hover{border-color:#305bd5}}
+.character-settings .trait-panel .character-insurance:has(input:checked){border-color:#305bd5;background:#f1f5ff}
+.character-settings .trait-panel .character-insurance:focus-within{outline:2px solid #305bd5;outline-offset:3px}
+@media(hover:hover){.character-settings .trait-panel .character-insurance:hover{border-color:#305bd5}}
 .allocation-bar .insurance{background:#b8a4ef}
 .allocation-icon.insurance{color:#b8a4ef}
 .character-settings .reserve-readout{display:flex;align-items:center;gap:10px;min-height:36px}

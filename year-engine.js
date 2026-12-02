@@ -5,6 +5,7 @@
   const sum=rows=>rows.reduce((n,r)=>n+E.cents(r.amount),0);
   const isJoy=row=>['outside','clothes','leisure'].includes(row.id);
   const joyCut=amount=>amount-Math.round(amount*.9);
+  const monthlyJoy=b=>sum(b.consumption.filter(isJoy));
   const monthlyJoyCut=b=>b.consumption.filter(isJoy).reduce((total,row)=>total+joyCut(E.cents(row.amount)),0);
   function defaults(){return {initial:{checking:0,reserve:1000,future:300},income:[{id:'salary',name:'Mzda',amount:1200}],insurance:[{id:'household',name:'Poistenie domácnosti',amount:0},{id:'car',name:'Poistenie auta',amount:0}],fixed:[{id:'housing',name:'Bývanie a energie',amount:400},{id:'loans',name:'Splátky',amount:0},{id:'phone',name:'Telefón / internet',amount:40},{id:'subscription',name:'Predplatné',amount:15}],consumption:[{id:'food',name:'Potraviny',amount:280},{id:'transport',name:'Doprava',amount:70},{id:'outside',name:'Jedlo vonku',amount:60},{id:'leisure',name:'Voľný čas',amount:70},{id:'clothes',name:'Oblečenie',amount:40}],saving:[{id:'reserve',name:'Do rezervy',amount:100}],goals:[{id:'holiday',name:'Dovolenka',amount:80}],irregular:[],known:[]};}
   const categoryIcons={housing:'home',loans:'coins',phone:'phone',subscription:'play',food:'basket',transport:'bus',outside:'cup',leisure:'star',clothes:'shirt',household:'shield',car:'carShield'};
@@ -103,11 +104,6 @@
     const {income:monthlyIncome,expenses:monthlyExpenses}=totals(b);
     const january=januaryPurchases(b.consumption);
     const joyFactor=date=>turbo(date)?0:crisis(date)?.3:cut(date)||reserveCut(date)?.9:1;
-    const plannedJoy=sum(b.consumption.filter(isJoy)),joyCategories=new Set(b.consumption.filter(isJoy).map(row=>row.id));
-    const meaningfulOverspend=Math.max(Math.ceil(plannedJoy/2),Math.ceil(monthlyExpenses/20));
-    const overspendingThreshold=plannedJoy+meaningfulOverspend;
-    const spendingShifts=[];
-    let monthJoy=0,overspendingStreak=0;
     const reserveMinimum=Math.ceil(monthlyIncome/20),futureMinimum=Math.ceil(monthlyIncome/10),reserveTarget=monthlyExpenses*3;
     let futureFocusDate=null,futureFocusStreak=0,monthReserve=0,monthFuture=0;
     const record=(date,type,name,amount,extra={})=>{
@@ -211,23 +207,13 @@
         if(!futureFocusDate&&futureFocusStreak===2&&m<11)futureFocusDate=date;
         monthReserve=0;monthFuture=0;
       }
-      if(!plan){
-        for(const entry of movements){
-          if(entry.type==='deviation'||entry.type==='temptation'||(entry.type==='daily'&&joyCategories.has(entry.categoryId)))monthJoy-=entry.amount;
-        }
-        if(d===monthDays){
-          overspendingStreak=plannedJoy>0&&monthJoy>=overspendingThreshold?overspendingStreak+1:0;
-          if(overspendingStreak===3)spendingShifts.push(date);
-          monthJoy=0;
-        }
-      }
       days.push({date,index:i,month:m,day:d,checking,reserve,future,available,debtRemaining,netAvailable:available-debtRemaining,checkingLow:Math.min(checking,...movements.map(e=>e.checking+Math.min(Math.max(0,-e.checking),e.reserve))),low:Math.min(available,...movements.map(e=>e.available)),events:movements});
     }
     const deviation=ledger.filter(e=>e.type==='deviation').reduce((n,e)=>n-e.amount,0);
     const life=ledger.filter(e=>['life','temptation','insured'].includes(e.type)).reduce((n,e)=>n-e.amount,0);
     const insured=ledger.filter(e=>e.type==='insured').reduce((n,e)=>n+e.insuredAmount,0);
     const extra=ledger.filter(e=>e.type==='extraIncome').reduce((n,e)=>n+e.amount,0);
-    return {opening,days,ledger,lowest,firstDeficit,shortSaving,deviation,life,extra,monthlyExpenses,monthlyReserveSaving:sum(b.saving),surplusReserve,surplusFuture,averageReserve,reserveBonus,reserveBonusUsed,loanBorrowed,loanPaid,debtRemaining,loanCost:loanApplied?rescue.cost:0,insured,spendingShifts,futureFocusDate,reserveMinimum,final:days.at(-1)};
+    return {opening,days,ledger,lowest,firstDeficit,shortSaving,deviation,life,extra,monthlyExpenses,monthlyReserveSaving:sum(b.saving),surplusReserve,surplusFuture,averageReserve,reserveBonus,reserveBonusUsed,loanBorrowed,loanPaid,debtRemaining,loanCost:loanApplied?rescue.cost:0,insured,futureFocusDate,reserveMinimum,final:days.at(-1)};
   }
   function isInsured(event,b){return !!event.insurance&&(b.insurance||[]).some(p=>p.id===event.insurance&&p.amount>0);}
   function insuranceClaim(event,b){
@@ -236,5 +222,5 @@
     const deductible=event.insurance==='household'?Math.min(5000,damageAmount):0;
     return {damageAmount,deductible,insuredAmount:damageAmount-deductible};
   }
-  const api={categoryIcon,isInsured,insuranceClaim,defaults,totals,reserveAllocation,monthlyJoyCut,generate,simulate,applies};if(typeof module!=='undefined')module.exports=api;root.YearEngine=api;
+  const api={categoryIcon,isInsured,insuranceClaim,defaults,totals,reserveAllocation,monthlyJoy,monthlyJoyCut,generate,simulate,applies};if(typeof module!=='undefined')module.exports=api;root.YearEngine=api;
 })(typeof window==='undefined'?globalThis:window);

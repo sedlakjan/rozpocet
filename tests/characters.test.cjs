@@ -28,6 +28,12 @@ test('odkladanie prerozdeľuje disponibilný príjem, nevytvára nové peniaze',
   assert.equal(Y.totals(spend).expenses+Y.totals(spend).saving,Y.totals(save).expenses+Y.totals(save).saving);
   assert.ok(Y.totals(save).saving>Y.totals(spend).saving);
   assert.equal(save.initial.reserve,0);
+  for(const insured of [false,true])for(const share of [30,40,60,70,100]){
+   const b=C.budgetFor(p.id,p.income,0,share,insured);
+   const {expenses,income,saving}=Y.totals(b);
+   assert.equal(saving*100,(saving+Y.monthlyJoy(b))*share);
+   assert.equal(expenses+saving,income);
+  }
  }
 });
 test('nižší príjem môže vytvárať rezervu a vysoký môže skončiť v deficite',()=>{
