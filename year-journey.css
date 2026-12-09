@@ -41,9 +41,7 @@
 .debrief-wallet{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.debrief-wallet>.pocket-reserve,.debrief-wallet>.pocket-future{min-width:0;padding:14px;border-radius:12px;background:#f3f1fc;border:1px solid #e4def6}.debrief-wallet>.pocket-future{background:#fcf7e9;border-color:#eae0c4}.debrief-wallet>.pocket-future>strong{color:#84641f}.debrief-wallet>div>strong{overflow-wrap:anywhere;letter-spacing:-.4px}.compact-result .debrief-wallet>div>small{font-size:11px;color:#63718a}.debrief-wallet>div>span{font-size:12px}.month-pockets>.pocket-future{border-left:1px solid #e7dfc7;padding-left:14px}.month-pockets>.pocket-future svg{color:#a78334}
 @media(max-width:360px){.debrief-wallet{gap:8px}.debrief-wallet>.pocket-reserve,.debrief-wallet>.pocket-future{padding:11px}.debrief-wallet>div>strong{font-size:19px}.year-pocket-legend>.pocket-future{padding-left:9px}}
 .year-choice-impact>.year-no-money-alert{padding:12px 14px;border-left:3px solid #c34152;border-radius:0 9px 9px 0;background:#fff1f3;color:#a33345;font-weight:600}
-.year-decision>.year-turbo-context{font-size:13px;line-height:1.7;padding:13px 15px;border-left:3px solid #c89e47;background:#fff9ed;border-radius:0 8px 8px 0;margin-bottom:20px;color:#735d35}.year-austerity-impact.is-turbo{border-color:#b7cadf;border-left-color:#305b87;background:#eef5fc}.year-austerity-impact.is-turbo .eyebrow{color:#305b87}.year-loan-warning{padding:22px 24px;border:1px solid #e6d4a9;border-left:4px solid #bd9140;border-radius:14px;background:#fff9ec;margin:20px 0 25px;color:#644e2b}.year-loan-warning>.eyebrow{font-size:11px;color:#80642e}.year-loan-warning h2{font-family:Azo,sans-serif;font-size:20px;line-height:1.4;margin:9px 0 10px;font-weight:600;color:#644e2b}.year-loan-warning p{font-size:14px;line-height:1.75;margin:8px 0 0}.year-loan-warning strong{white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:700px){.year-loan-warning{padding:18px}.year-loan-warning h2{font-size:18px}.year-loan-warning p{font-size:13px}}
-.year-decision>.year-no-money-alert{padding:14px 16px;border-left:3px solid #c34152;background:#fff1f3;border-radius:0 9px 9px 0;color:#a33345}.year-blocked-confirm{width:100%;justify-content:center;min-height:50px;margin-top:20px}
+.year-decision>.year-overdraft-note{font-size:13px;line-height:1.7;padding:13px 15px;border-left:3px solid #c89e47;background:#fff9ed;border-radius:0 8px 8px 0;margin-bottom:20px;color:#735d35}.year-austerity-impact.is-turbo{border-color:#b7cadf;border-left-color:#305b87;background:#eef5fc}.year-austerity-impact.is-turbo .eyebrow{color:#305b87}.year-decision>.year-no-money-alert{padding:14px 16px;border-left:3px solid #c34152;background:#fff1f3;border-radius:0 9px 9px 0;color:#a33345}.year-blocked-confirm{width:100%;justify-content:center;min-height:50px;margin-top:20px}
 .year-decision .year-choice-impact.is-empty{display:none}
 .year-choice-actions .is-reconsidering{background:#fff0d1;color:#775218;border-color:#d9b46c}.year-choice-actions .is-reconsidering:hover{background:#f6e4bd}
 .year-reserve-label{display:block;font-size:15px;line-height:1.6;margin-top:22px;font-weight:600}.year-decision #year-reserve-share{display:block;width:100%;min-height:44px;margin:10px 0;accent-color:#927027;cursor:pointer}.year-reserve-preview{display:grid;gap:7px;padding:16px 18px;border:1px solid #e4dcc5;background:#fcf8ee;border-radius:13px;margin-bottom:22px;font-size:14px;line-height:1.6}.year-reserve-preview strong{font-size:19px;color:#806226}.year-decision .year-reserve-context{font-size:12px;line-height:1.7;color:#68758a;margin-top:18px}.year-direction-note{text-align:center;font-size:12px;line-height:1.6;color:#806226;margin-top:10px}
@@ -57,8 +55,6 @@
 .balance-trend text{font-family:Azo,sans-serif;font-size:9px;letter-spacing:0;fill:#e1eaff}
 .balance-trend .balance-change{font-size:11px;font-weight:600;fill:currentColor;font-variant-numeric:tabular-nums}
 .final-comparison .balance-row-checking .final-balance-value{font-weight:600;grid-column:2}
-.year-loan-warning .loan-offer-note{border-top:1px solid #e6d4a9;margin-top:16px;padding-top:13px}
-.year-loan-warning .loan-offer-note:first-child{border:0;margin:0;padding:0}
 @media(max-width:700px){
  .final-comparison thead th:nth-child(2){width:26%}
  .final-comparison thead th:nth-child(3){width:44%}
@@ -136,3 +132,50 @@
 }
 #journey .scene-actions > .scene-skip:empty { display: none; }
 #journey .scene-actions > .scene-skip .text-link { min-height: 44px; font-size: 13px; }
+
+.year-decision .black-friday-poster {
+  position: relative;
+  margin: 18px 0;
+  padding: clamp(16px, 5vw, 26px);
+  border-radius: 14px;
+  overflow: hidden;
+  color: #fff;
+  background: #141418;
+}
+.black-friday-poster::before {
+  content: '';
+  display: block;
+  height: 6px;
+  position: absolute;
+  inset: 0 0 auto;
+  background: repeating-linear-gradient(120deg, #e1ff52 0 13px, #141418 13px 20px);
+}
+.year-decision .black-friday-poster h2 {
+  margin: 0;
+  color: #e1ff52;
+  font-size: clamp(38px, 9vw, 62px);
+  line-height: 1;
+  letter-spacing: -.025em;
+  text-transform: uppercase;
+}
+.black-friday-product { margin-top: 12px; font-size: 17px; font-weight: 700; }
+.black-friday-prices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 5px; }
+.black-friday-prices del { font-size: 20px; color: #c1c1c9; }
+.black-friday-prices strong { font-size: clamp(32px, 8vw, 48px); line-height: 1.15; }
+.black-friday-discount { padding: 4px 9px; color: #131313; background: #e1ff52; font-size: 18px; transform: rotate(-5deg); }
+
+.year-decision .christmas-gift-card {
+  position: relative;
+  overflow: hidden;
+  margin: 18px 0;
+  padding: 18px 25% 20px 20px;
+  border-radius: 14px;
+  color: #ffe2a5;
+  background: linear-gradient(90deg, transparent 80%, #eaca87 80% 81%, #aa3444 81% 87%, #eaca87 87% 88%, transparent 88%), #16483d;
+}
+.year-decision .christmas-gift-card h2 {
+  margin: 6px 0 0;
+  color: #fff5dc;
+  font-size: clamp(29px, 7vw, 40px);
+  line-height: 1.05;
+}

@@ -1,0 +1,167 @@
+<div id="rozhodnutia-roka" class="viz-dotted-background">
+  <section class="rr-panel" aria-labelledby="rr-title">
+    <header class="rr-heading">
+      <p>Ukážkový rok</p>
+      <h2 id="rr-title">Tvoje rozhodnutia počas roka</h2>
+    </header>
+    <div class="rr-moments" role="group" aria-label="Rozhodnutia počas roka">
+      <button type="button" class="cursor-interaction" data-moment="tax" aria-pressed="false" aria-controls="rr-detail">
+        <span class="rr-month">Apríl</span>
+        <strong>Daňový preplatok</strong>
+        <span class="rr-choice">50 € do rezervy</span>
+      </button>
+      <button type="button" class="cursor-interaction" data-moment="shoes" aria-pressed="true" aria-controls="rr-detail">
+        <span class="rr-month">Jún</span>
+        <strong>Tenisky v zľave</strong>
+        <span class="rr-choice">Nákup si vynechal</span>
+      </button>
+      <button type="button" class="cursor-interaction" data-moment="concert" aria-pressed="false" aria-controls="rr-detail">
+        <span class="rr-month">September</span>
+        <strong>Obľúbená kapela</strong>
+        <span class="rr-choice">Kúpil si lístok za 50 €</span>
+      </button>
+    </div>
+    <section class="rr-detail" id="rr-detail" aria-labelledby="rr-detail-title" aria-live="polite">
+      <h3 id="rr-detail-title">Na účte hneď po rozhodnutí</h3>
+      <div class="rr-outcomes">
+        <div class="rr-outcome rr-actual">
+          <span class="rr-label">Tvoja voľba</span>
+          <strong id="rr-actual-action">Vynechať tenisky</strong>
+          <span id="rr-actual-balance" class="rr-balance">140 €</span>
+          <span id="rr-actual-result">Peniaze ostali na účte.</span>
+        </div>
+        <div class="rr-outcome">
+          <span class="rr-label">Čo keby</span>
+          <strong id="rr-other-action">Kúpiť tenisky</strong>
+          <span id="rr-other-balance" class="rr-balance">90 €</span>
+          <span id="rr-other-result">Mal by si nové tenisky.</span>
+        </div>
+      </div>
+    </section>
+  </section>
+</div>
+<style>
+  #rozhodnutia-roka {
+    color-scheme: light dark;
+    --rr-panel: light-dark(#fff, #161d2e);
+    --rr-text: light-dark(#092b50, #f1f5ff);
+    --rr-muted: light-dark(#425b73, #bac8de);
+    --rr-border: light-dark(#dce4ef, #364664);
+    --rr-soft: light-dark(#f5f7fc, #202c43);
+    --rr-active: light-dark(#eaf0ff, #243964);
+    --rr-blue: light-dark(#1f4ec4, #abc0ff);
+    --rr-orange: light-dark(#a93a00, #ffab7b);
+    box-sizing: border-box;
+    padding: clamp(8px, 2.4vw, 22px);
+    color: var(--rr-text);
+    font: 400 14px/1.45 "Azo", "Segoe UI", sans-serif;
+  }
+  #rozhodnutia-roka *, #rozhodnutia-roka *::before { box-sizing: border-box; }
+  #rozhodnutia-roka .rr-panel {
+    border: 1px solid var(--rr-border);
+    border-radius: 20px;
+    background: var(--rr-panel);
+    padding: clamp(14px, 3.4vw, 34px);
+  }
+  #rozhodnutia-roka .rr-heading { margin-bottom: 20px; }
+  #rozhodnutia-roka .rr-heading p {
+    margin: 0 0 5px;
+    color: var(--rr-orange);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  #rozhodnutia-roka h2 {
+    margin: 0;
+    color: var(--rr-text);
+    font-size: clamp(22px, 4.1vw, 34px);
+    line-height: 1.14;
+    letter-spacing: -.025em;
+  }
+  #rozhodnutia-roka .rr-moments, #rozhodnutia-roka .rr-outcomes { display: grid; gap: 8px; }
+  #rozhodnutia-roka .rr-moments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #rozhodnutia-roka .rr-outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #rozhodnutia-roka .rr-moments button {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 3px;
+    min-height: 44px;
+    padding: 11px;
+    border: 1px solid var(--rr-border);
+    border-radius: 10px;
+    background: var(--rr-panel);
+    color: var(--rr-text);
+    font: inherit;
+    text-align: left;
+  }
+  #rozhodnutia-roka .rr-moments button[aria-pressed="true"] {
+    border-color: var(--rr-blue);
+    background: var(--rr-active);
+    box-shadow: inset 0 2px var(--rr-blue);
+  }
+  #rozhodnutia-roka .rr-month, #rozhodnutia-roka .rr-choice, #rozhodnutia-roka .rr-label {
+    color: var(--rr-muted);
+    font-size: 12px;
+  }
+  #rozhodnutia-roka .rr-detail { margin-top: 21px; }
+  #rozhodnutia-roka .rr-detail h3 {
+    margin: 0 0 8px;
+    color: var(--rr-text);
+    font-size: 15px;
+  }
+  #rozhodnutia-roka .rr-outcome {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    border-radius: 10px;
+    padding: clamp(10px, 2vw, 15px);
+    background: var(--rr-soft);
+  }
+  #rozhodnutia-roka .rr-actual { background: var(--rr-active); }
+  #rozhodnutia-roka .rr-actual .rr-label { color: var(--rr-blue); }
+  #rozhodnutia-roka .rr-balance {
+    font-size: clamp(25px, 5vw, 35px);
+    line-height: 1.25;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 485px) {
+    #rozhodnutia-roka .rr-moments { grid-template-columns: 1fr; }
+    #rozhodnutia-roka .rr-moments button { grid-template-columns: 68px minmax(0, 1fr); column-gap: 8px; }
+    #rozhodnutia-roka .rr-choice { grid-column: 2; }
+    #rozhodnutia-roka .rr-moments button[aria-pressed="true"] { box-shadow: inset 2px 0 var(--rr-blue); }
+  }
+</style>
+<script>
+  (() => {
+    const root = document.getElementById('rozhodnutia-roka');
+    const moments = {
+      tax: {
+        actual: ['Odložiť 50 € do rezervy', '140 €', 'Rezerva sa zvýšila o 50 €.'],
+        other: ['Minúť 50 € na radosti', '140 €', 'Doprial by si si niečo za 50 €.'],
+      },
+      shoes: {
+        actual: ['Vynechať tenisky', '140 €', 'Peniaze ostali na účte.'],
+        other: ['Kúpiť tenisky', '90 €', 'Mal by si nové tenisky.'],
+      },
+      concert: {
+        actual: ['Kúpiť lístok', '120 €', 'Získal si lístok na koncert.'],
+        other: ['Vynechať koncert', '170 €', 'Na účte by ti ostalo o 50 € viac.'],
+      },
+    };
+    const buttons = root.querySelectorAll('button[data-moment]');
+    const fields = ['action', 'balance', 'result'];
+
+    buttons.forEach(button => {
+      button.addEventListener('click', () => {
+        const moment = moments[button.dataset.moment];
+        buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        for (const [outcome, values] of Object.entries(moment)) {
+          fields.forEach((field, index) => {
+            root.querySelector(`#rr-${outcome}-${field}`).textContent = values[index];
+          });
+        }
+      });
+    });
+  })();
+</script>

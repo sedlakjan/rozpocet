@@ -69,7 +69,7 @@
  function updateTopbarAmulet(date=projection?.days[cursor]?.date){
   const slot=$('#topbar-amulet');
   const visible=character&&['january','year','result'].includes(step);
-   const state=visible?MoneyAmulet.atDate(traits.future,budget,run,date):null;
+  const state=visible?MoneyAmulet.atDate(traits.future,run,date):null;
   if(topbarAmuletState===state)return;
   topbarAmuletState=state;
   slot.innerHTML=state?MoneyAmulet.mark(state):'';
@@ -367,12 +367,18 @@
   return result;
  }
  function moment(){const day=inspected!==null?projection.days[inspected]:cursor>=0?projection.days[cursor]:null;if(!day)return 'Januárová mzda je už na účte. Odkry prvú udalosť.';const events=summarizeEvents(day.events);return `<strong>${date(day.date)}</strong> ${events.length?events.map(e=>`${esc(e.name)}: ${e.type==='covered'?'navyše 0 €':money(e.amount)}${e.type==='reserveDraw'?' (z rezervy, bez zmeny súčtu)':e.type==='transfer'?` (presun; plán ${money(e.planned)})`:''}`).join(' · '):`Bežná spotreba podľa plánu: ${money(-day.events.filter(e=>e.type==='daily').reduce((n,e)=>n+e.amount,0))}`}${day.checking<0?'<br>Záporná suma je chýbajúce financovanie, nie poskytnutý úver.':''}`;}
- function yearLoanWarning(){
-  if(!projection.loanBorrowed)return run.rescue?.date?`<aside class="year-loan-warning">${yearLoanDebrief()}</aside>`:'';
-  return `<aside class="year-loan-warning" aria-labelledby="loan-warning-title"><span class="eyebrow">ZÁŤAŽ ĎALŠÍCH MESIACOV</span><h2 id="loan-warning-title">Koľko stojí pôžička?</h2><p>${character?'Postava si požičala':'Požičal si si'} <strong>${money(projection.loanBorrowed)}</strong>. ${character?'Spolu vráti':'Vrátiš celkom'} <strong>${money(projection.loanBorrowed+projection.loanCost)}</strong> — teda <strong>${money(projection.loanCost)} navyše za celú pôžičku</strong>.</p><p>Splácanie: <strong>${run.rescue.term} mesačných splátok približne po ${money(run.rescue.payment)}</strong>. Preplatenie nie je ďalší mesačný poplatok.</p><p>Zážitok kúpený na pôžičku sa môže skončiť dávno pred poslednou splátkou. Každá splátka znižuje sumu, ktorá ostáva na ďalšie výdavky a odkladanie.</p>${yearLoanDebrief()}</aside>`;
- }
- function yearLoanDebrief(){
-  return '<p class="loan-offer-note">Ponuku pôžičky sme zámerne podali lákavo, podobne môžu pôsobiť aj skutočné ponuky.</p>';
+ function finalLoanMoment(p){
+  if(!p.loanBorrowed)return '';
+  return `<article data-moment="loan">
+   <span class="final-moment-icon">${icon('coins',25)}</span>
+   <div>
+    <h3>Koľko stojí pôžička?</h3>
+    <p>${character?'Postava si požičala':'Požičal si si'} <strong>${money(p.loanBorrowed)}</strong>. ${character?'Spolu vráti':'Vrátiš celkom'} <strong>${money(p.loanBorrowed+p.loanCost)}</strong> – teda <strong>${money(p.loanCost)} navyše za celú pôžičku</strong>.</p>
+    <p>Splácanie: <strong>${run.rescue.term} mesačných splátok približne po ${money(run.rescue.payment)}</strong>. Preplatenie nie je ďalší mesačný poplatok.</p>
+    <p>Zážitok kúpený na pôžičku sa môže skončiť dávno pred poslednou splátkou. Každá splátka znižuje sumu, ktorá ostáva na ďalšie výdavky a odkladanie.</p>
+    <p class="loan-offer-note">Ponuku pôžičky sme zámerne podali lákavo, podobne môžu pôsobiť aj skutočné ponuky.</p>
+   </div>
+  </article>`;
  }
  function balanceTrend(key,label,change){
   if(!['reserve','future'].includes(key))return '';
@@ -382,7 +388,24 @@
   const path=points.map(([x,y],index)=>`${index?'L':'M'}${x.toFixed(2)},${y.toFixed(2)}`).join(' '),last=points.at(-1);
   const direction=values.at(-1)>values[0]?'vzrástla':values.at(-1)<values[0]?'klesla':'zostala na rovnakej sume';
   const delta=change>0?'+ '+money(change):change<0?'− '+money(Math.abs(change)):money(0);
-  return `<svg class="balance-trend trend-${key}" data-balance-trend="${key}" viewBox="0 20 140 54" role="img" aria-label="${label}: priebeh tohto roka, ${direction}, zo ${money(values[0])} na ${money(values.at(-1))}. Zmena ${delta} ${previous?'oproti výsledku pred úpravou':'oproti začiatku roka'}"><title>${label} - priebeh tohto roka od januára do decembra</title><path d="M4 60H136" stroke="currentColor" opacity=".3"/><path d="${path} L136,60 L4,60 Z" fill="currentColor" opacity=".14"/><path d="${path}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="currentColor"/><text x="4" y="72">jan</text><text x="136" y="72" text-anchor="end">dec</text></svg>`;
+  let marker='',markerDescription='';
+  if(key==='reserve'){
+   const cutDate=[run.rescue?.kind==='cut'&&run.rescue.date,run.crisis?.date,run.joyReview?.accepted&&run.joyReview.date,run.reservePlan?.cutJoy&&run.reservePlan.date,run.turbo?.enabled&&run.turbo.date].filter(Boolean).sort()[0];
+   const start=cutDate?E.addDays(cutDate,1):projection.ledger.find(entry=>entry.type==='transfer'&&entry.target==='reserve'&&entry.amount>0)?.date;
+   if(start&&start<=projection.final.date){
+    const month=Number(start.slice(5,7)),day=Number(start.slice(8));
+    const daysInMonth=new Date(Date.UTC(run.year,month,0)).getUTCDate();
+    const fraction=day/daysInMonth,[left,priorY]=points[month-1],[right,endY]=points[month];
+    const x=left+(right-left)*fraction,y=priorY+(endY-priorY)*fraction;
+    const caption=cutDate?'Začiatok šetrenia':'Prvý vklad';
+    markerDescription=` ${caption} – ${date(start)}.`;
+    marker=`<g class="reserve-saving-marker"><title>${markerDescription}</title>
+     <text x="${Math.max(4,Math.min(x-32,68))}" y="21">${caption}</text>
+     <path d="M${x} 24V${y-3} m-2 -3 2 3 2 -3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>`;
+   }
+  }
+  return `<svg class="balance-trend trend-${key}" data-balance-trend="${key}" viewBox="${marker?'0 11 140 63':'0 20 140 54'}" role="img" aria-label="${label}: priebeh tohto roka, ${direction}, zo ${money(values[0])} na ${money(values.at(-1))}. Zmena ${delta} ${previous?'oproti výsledku pred úpravou':'oproti začiatku roka'}.${markerDescription}"><title>${label} - priebeh tohto roka od januára do decembra</title><path d="M4 60H136" stroke="currentColor" opacity=".3"/><path d="${path} L136,60 L4,60 Z" fill="currentColor" opacity=".14"/><path d="${path}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="currentColor"/>${marker}<text x="4" y="72">jan</text><text x="136" y="72" text-anchor="end">dec</text></svg>`;
  }
  function finalBalance(key,label,glyph,before){
   const value=projection.final[key],change=value-(before[key]||0);
@@ -426,104 +449,61 @@
    p.insured&&['insurance','shield',money(p.insured),'Pokryté poistením','Túto časť výdavkov uhradilo poistenie.'],
    p.extra&&['income','euro',money(p.extra),'Príjmy navyše','Patria sem peniaze mimo pravidelnej mzdy.']
   ].filter(Boolean).slice(0,2);
-  const cards=moments.map(([key,glyph,value,title,detail])=>`<article data-moment="${key}"><span class="final-moment-icon">${icon(glyph,25)}</span><div><h3>${title}</h3><strong>${value}</strong><p>${esc(detail)}</p></div></article>`).join('');
+  if(p.loanBorrowed&&moments.length===2&&moments[0][0]==='reserve')moments.reverse();
+  const cards=moments.map(([key,glyph,value,title,detail])=>`<article data-moment="${key}"><span class="final-moment-icon">${icon(glyph,25)}</span><div><h3>${title}</h3><strong>${value}</strong><p>${esc(detail)}</p></div></article>`).join('')+finalLoanMoment(p);
   return `<section class="final-moments" aria-labelledby="final-moments-title"><h2 id="final-moments-title">${character?'Čo ovplyvnilo rozpočet postavy':'Čo ovplyvnilo tvoj rozpočet'}</h2>${finalDiscipline()}${cards?`<div>${cards}</div>`:''}</section>`;
  }
- function amuletDebrief(){
-  if(!character)return '';
-  const person=identity(BudgetCharacters.profiles.find(profile=>profile.id===character));
-  const {name,possessive,accusative}=person,female=genders[character]==='female';
-  const start=MoneyAmulet.initial(traits.future),end=MoneyAmulet.atDate(traits.future,budget,run,projection.final.date);
-  const moment=MoneyAmulet.yearMoment(budget,run,projection,traits.future);
-  const saved=Y.totals(budget).saving,changed=start!==end;
-  const share=traits.future,pronoun=female?'jej':'mu';
-  const opening=`Na začiatku roka si pre ${accusative} zvolil, ako rozdelí peniaze po základných platbách.`;
-  const split=share===0?`Všetky zvyšné peniaze ${pronoun} mali ostať na radosti.`
-   :share===100?`Všetky zvyšné peniaze si ${female?'mala':'mal'} odkladať.`
-   :share===50?`Polovicu z toho, čo ${pronoun} zostalo, si ${female?'mala':'mal'} odkladať a druhú polovicu využiť na radosti.`
-   :`Z toho, čo ${pronoun} zostalo, si ${female?'mala':'mal'} ${share} % odkladať a ${100-share} % využiť na radosti.`;
-  const monthlyPlan=saved?`Každý mesiac tak ${female?'plánovala':'plánoval'} odložiť ${money(saved)}.`:
-   `V januárovom pláne ${female?'mala':'mal'} na odkladanie 0 €.`;
-  const badgeNote=changed?`Odznak ${pronoun} pripomínal januárovú voľbu, kým sa nezmenilo rozdelenie peňazí.`
-   :`Odznak ${pronoun} pripomínal túto voľbu počas roka.`;
-  let story,explanation,glyph;
+ const badgeDescriptions={
+  today:'Keď máš niečo navyše, vieš si to užiť hneď. Napríklad si kúpiš lístok na koncert, aj keď si tento mesiac odložíš menej.',
+  split:'Časť peňazí si necháš na niečo príjemné a časť odložíš. Na koncert tak môžeš ísť aj bez toho, aby si siahol na rezervu.',
+  later:'Keď máš niečo navyše, radšej si to odložíš. Lístok na koncert možno oželieš, lebo ti viac záleží na tom, aby si mal z čoho zaplatiť nečakanú opravu.'
+ };
+ function badgeDecision(moment){
   switch(moment.kind){
-   case 'joy-cut':
-    story=`${date(moment.date)} si ${female?'jej':'mu'} znížil plán na radosti o ${money(moment.cut)} mesačne, aby od ďalšieho mesiaca viac zostalo bokom.`;
-    explanation='Keď si nastavoval január, ešte si nevedel, ako sa postave s týmto plánom bude žiť. Po pár výplatách si ho už vedel upraviť podľa toho, čo sa dialo.';
-    break;
-   case 'rescue-cut':
-    story=`Po mínuse si ${female?'jej':'mu'} znížil mesačný rozpočet na radosti o ${money(moment.cut)}, aby zostalo viac na vyrovnanie účtu.`;
-    explanation='Hneď po prvej výplate sa dalo určiť, koľko má ísť na radosti. Až mínus ukázal, prečo má zmysel tento plán prehodnotiť.';
-    break;
-   case 'turbo':
-    story=`${date(moment.date)} si zapol turbo. Od ďalšieho mesiaca už ${name} v pláne ${female?'nemala':'nemal'} peniaze na radosti, aby viac zostalo na vyrovnanie mínusu.`;
-    explanation='Tento plán patril ku konkrétnej situácii. Keď sa mínus vyrovná, rozdelenie sa dá prehodnotiť znovu.';
-    break;
-   case 'reserve-first':
-    story=`Časť ďalších vkladov na budúcnosť si ${female?'jej':'mu'} dočasne presmeroval do rezervy, aby bolo viac peňazí poruke pri nečakanej platbe.`;
-    explanation='Odznak zostal rovnaký. Zmenilo sa len to, kam šli odložené peniaze.';
-    break;
-   case 'redirect':
-    story=`Rozhodol si, že z ďalších vkladov do rezervy pôjde ${moment.share} % na budúcnosť.`;
-    explanation='Odznak zostal rovnaký. Zmenil sa účel ďalších vkladov a mesačná suma na odkladanie ostala rovnaká.';
-    break;
+   case 'turbo': return 'Počas roka si zapol turbo a zvýšil mesačnú sumu na sporenie.';
+   case 'redirect': return `Po naplnení rezervy si sa rozhodol odkladať ${moment.share} % ďalších vkladov na budúcnosť.`;
+   case 'reserve-first': return 'Časť ďalších vkladov na budúcnosť si dočasne presmeroval do rezervy.';
+   case 'refund': return moment.refund.decision==='save'?`Keď prišiel daňový preplatok, odložil si z neho ${money(moment.refund.amount)} na budúcnosť.`:'Daňový preplatok si sa rozhodol minúť.';
    case 'purchase': {
-    const event=moment.event,concert=event.offerId==='concert';
-    const cost=money(E.cents(event.amount));
-    const payment=event.reserveDraw?`, z toho ${money(event.reserveDraw)} z rezervy`:'';
-    story=concert?`Za lístok na koncert ${female?'zaplatila':'zaplatil'} ${cost}${payment}.`
-     :`${female?'Využila':'Využil'} ponuku „${event.name}“ za ${cost}${payment}.`;
-    explanation='Odznak zostal rovnaký. O tomto nákupe si rozhodol raz a mesačný plán ostal rovnaký.';
-    glyph=concert?'ticket':event.icon;
-    break;
+    const event=moment.event,offer=YearChoices.offers.find(item=>item.id===event.offerId);
+    return `Vybral si si ${offer?'ponuku „'+offer.name+'“':'nákup'} za ${money(E.cents(event.amount))}${event.reserveDraw?', z toho '+money(event.reserveDraw)+' z rezervy':''}.`;
    }
-   case 'refund':
-    story=moment.refund.decision==='save'
-     ?`Keď prišiel daňový preplatok, ${female?'odložila':'odložil'} si z neho ${money(moment.refund.amount)} na budúcnosť.`
-     :`Daňový preplatok vo výške ${money(moment.refund.amount)} ${name} ${female?'použila':'použil'} na jednorazový nákup.`;
-    explanation='Odznak zostal rovnaký. Rozhodol si o preplatku, ktorý prišiel raz, a mesačné rozdelenie peňazí platilo ďalej.';
-    glyph='euro';
-    break;
-   case 'loan':
-    story=`Keď peniaze nestačili, ${name} si ${female?'vzala':'vzal'} pôžičku ${money(moment.amount)}.`;
-    explanation='Pôžička pomohla s mínusom a do rozpočtu pribudli splátky. Mesačné rozdelenie na odkladanie a radosti táto voľba neupravila, takže odznak zostal rovnaký.';
-    glyph='coins';
-    break;
-   case 'decline': {
-    const offer=YearChoices.offers.find(item=>item.id===moment.event.offerId);
-    story=`Pri ponuke „${offer.name}“ za ${money(E.cents(offer.amount))} si pre postavu zvolil „Teraz nie“. Peniaze sa z účtu nestiahli.`;
-    explanation='Odznak zostal rovnaký. Táto voľba platila len pre danú ponuku.';
-    glyph=offer.id==='concert'?'ticket':offer.icon;
-    break;
-   }
+   case 'spending-plan': return `Zvýšil si sumu na radosti. Podľa nového plánu si chcel odkladať ${money(moment.saving)} mesačne, teda ${moment.share} % peňazí po základných platbách.`;
+   case 'joy-cut': case 'rescue-cut': return `Na radosti si vyhradil o ${money(moment.cut)} mesačne menej.`;
+   case 'loan': return `Keď chýbali peniaze, rozhodol si sa pre pôžičku vo výške ${money(moment.amount)}.`;
+   case 'decline': return 'Ponuku si mohol prijať, ale peniaze si si tentoraz nechal.';
+   default: return '';
   }
-  const planChange=changed?'Keď sa zmenilo rozdelenie peňazí, na tričku sa objavil nový odznak.'
-   :moment.state?'Nový plán patril do rovnakého pásma, preto odznak zostal.':'';
-  const storyText=[story,planChange,explanation].filter(Boolean).join(" ");
-  const badges=changed?`<div class="debrief-badges">
-    <span>${MoneyAmulet.mark(start,{label:start.symbol})}<small>V januári</small></span><i aria-hidden="true">→</i>
-    <span>${MoneyAmulet.mark(end,{label:end.symbol})}<small>Po zmene</small></span>
-   </div>`:'';
-  return `<section class="amulet-debrief" aria-labelledby="amulet-debrief-title">
-   <div class="debrief-inner">
-    <h2 id="amulet-debrief-title">Čo prezradil ${possessive} odznak?</h2>
-    <div class="debrief-visual">
-     <div class="debrief-character">
-      <img src="assets/avatars/${person.avatar}.png" alt="${name}" width="260" height="260">
-      ${portraitBadge(person,MoneyAmulet.mark(end,changed?{decorative:true}:{label:end.symbol}))}
-     </div>
-     ${badges}
-    </div>
-    <div class="debrief-story">
-     <p><strong>${esc(opening)}</strong> ${esc(split)} ${esc(monthlyPlan)}</p>
-     <p>${esc(badgeNote)} Až počas roka sa ukázalo, ako tento plán fungoval pri bežných platbách aj nečakaných výdavkoch.</p>
-     ${storyText?`<p>${glyph?`<span class="debrief-event-icon">${icon(glyph,28)}</span>`:''}${esc(storyText)}</p>`:''}
+ }
+ function amuletDebrief(){
+  const person=character?identity(BudgetCharacters.profiles.find(profile=>profile.id===character)):null;
+  const share=person?traits.future:50;
+  const start=MoneyAmulet.initial(share);
+  const {state:end,change}=MoneyAmulet.progress(share,run,projection.final.date);
+  const leaning={today:'skôr si dopriať niečo dnes',split:'niečo si dopriať a niečo odložiť',later:'skôr si odložiť na neskôr'}[end.id];
+  const subject=person?(genders[character]==='female'?person.possessive.replace(/in$/,'ina'):person.possessive+'a')+' tendencia':'Tvoja tendencia';
+  const beginning=person?`V januári si chcel pre ${esc(person.accusative)} odkladať ${money(Y.totals(budget).saving)} mesačne (${share} % peňazí po základných platbách).`:'Pri vlastnom rozpočte začínaš s odznakom Napoly.';
+  const decision=badgeDecision(MoneyAmulet.yearMoment(budget,run,projection,change));
+  const reflection={today:'Podľa tohto kola ti bolo bližšie dopriať si niečo hneď.',later:'Podľa tohto kola ti bolo bližšie odložiť si peniaze na neskôr.',split:'V tomto kole ti vyšiel stred medzi míňaním a sporením.'}[end.id];
+  const result=change?`Z odznaku ${change.from.label} si sa tým, ako si hral, posunul k odznaku ${end.label}.`:`Na konci hry ti zostal odznak ${start.label}.`;
+  const badges=[0,50,100].map(value=>{
+   const state=MoneyAmulet.initial(value);
+   return `<button type="button" class="tendency-option" data-action="badge-description" data-badge="${state.id}" aria-pressed="${state.id===end.id}" aria-controls="badge-description">${MoneyAmulet.mark(state,{decorative:true})}<strong>${state.label}</strong></button>`;
+  }).join('');
+  return `<section class="amulet-debrief" aria-labelledby="amulet-debrief-title"><div class="debrief-inner">
+    <header class="debrief-heading"><h2 id="amulet-debrief-title">Čo prezradil odznak?</h2>
+     <p>${subject} · <strong>${end.label}</strong></p><p>Tendencia alebo spôsob hospodárenia: ${leaning}.</p></header>
+    ${person?`<div class="debrief-visual"><div class="debrief-character"><img src="assets/avatars/${person.avatar}.png" alt="${esc(person.name)}" width="260" height="260">${portraitBadge(person,MoneyAmulet.mark(end,{decorative:true}))}</div></div>`:''}
+    <div class="debrief-story"><p>${reflection} ${beginning} ${esc(decision)} ${result}</p>
+     <p class="badge-prompt">Vyber si odznak a pozri sa, čo znamená.</p>
+     <div class="tendency-options" role="group" aria-label="Význam odznakov">${badges}</div>
+     <p id="badge-description" aria-live="polite">${badgeDescriptions[end.id]}</p>
     </div>
     <div class="debrief-identity">
      <p>Podobne si svoj spôsob hospodárenia vytvárame aj mimo hry. Niektoré návyky preberieme doma, iné si osvojíme vlastnou skúsenosťou. Časom môžeme zistiť, že nám viac vyhovuje iný prístup.</p>
      <p>Takto sa formuje aj naša <strong>finančná identita</strong>, teda predstava o tom, akí sme, keď ide o peniaze. Výskum naznačuje, že to, ako sme si svoj prístup vytvorili, môže súvisieť aj s tým, ako spokojní sme so svojimi financiami. Svoj prístup môžeme meniť počas celého života.</p>
     </div>
+    <small class="tendency-source">Zdroj: Rachel Cruze, <a href="https://www.ramseysolutions.com/budgeting/what-are-money-tendencies" target="_blank" rel="noopener noreferrer" lang="en">What Are the 7 Money Tendencies?</a></small>
    </div>
   </section>`;
  }
@@ -692,18 +672,16 @@
   const section=$('.final-follow-up');
   if(!section||reduced.matches||typeof IntersectionObserver!=='function')return;
   const drawing=section.querySelector('.final-path-branches');
-  const target=drawing.getClientRects().length?drawing:section.querySelector('.final-path-choices .final-path');
-  if(!target)return;
-  for(const path of drawing.querySelectorAll('path')){
-   path.style.setProperty('--path-length',String(Math.ceil(path.getTotalLength())+1));
-  }
-  section.classList.add('paths-waiting');
+  const firstOption=section.querySelector('.final-path');
+  const visibilityThreshold=.15;
   pathsObserver=new IntersectionObserver((entries,observer)=>{
-   if(!entries.some(entry=>entry.intersectionRatio>=.95))return;
+   if(!entries.some(entry=>entry.intersectionRatio>=visibilityThreshold))return;
    section.classList.replace('paths-waiting','paths-drawing');
    observer.disconnect();
-  },{threshold:.95,rootMargin:'0px 0px -10% 0px'});
-  pathsObserver.observe(target);
+  },{threshold:visibilityThreshold});
+  pathsObserver.observe(drawing);
+  pathsObserver.observe(firstOption);
+  section.classList.add('paths-waiting');
  }
  const budgetPathIcon=`<svg class="final-budget-icon" width="92" height="92" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
    <path d="M5 4h14v5H5Z"/>
@@ -765,7 +743,7 @@
     </div>
    </header>
    ${finalMoments(p,drawn)}
-  ${yearLoanWarning()}${amuletDebrief()}<section class="next-questions" aria-labelledby="next-title"><h2 id="next-title">Čo môžeš skúsiť pri ďalšej výplate?</h2><div class="advice-bubbles">
+  ${amuletDebrief()}<section class="next-questions" aria-labelledby="next-title"><h2 id="next-title">Čo môžeš skúsiť pri ďalšej výplate?</h2><div class="advice-bubbles">
    ${Object.entries(BudgetAdvice).map(([key,item])=>`<button type="button" class="advice-bubble advice-${key}" data-action="advice" data-advice="${key}" aria-haspopup="dialog">
     <span class="advice-icon">${icon(item.icon,28)}</span><strong>${esc(item.label)}</strong><span class="advice-description">${esc(item.description)}</span><span class="advice-link">Pozrieť tipy <span aria-hidden="true">↗</span></span>
    </button>`).join('')}
@@ -779,11 +757,11 @@
   <section class="final-follow-up" aria-labelledby="final-paths-title">
    <h1 id="final-paths-title">Kam bude smerovať tvoja ďalšia cesta?</h1>
    <svg class="final-path-branches" viewBox="0 0 900 100" preserveAspectRatio="none" fill="none" aria-hidden="true">
-    <path class="final-path-trunk" d="M450 5 V29"/>
-    <path d="M450 29 V91"/>
-    <path d="M450 29 Q446 48 400 48 H199 Q150 48 150 91"/>
-    <path d="M450 29 Q454 48 500 48 H701 Q750 48 750 91"/>
-    <path class="final-path-arrowheads" d="M150 91 L140 80 M150 91 L160 80 M450 91 L440 80 M450 91 L460 80 M750 91 L740 80 M750 91 L760 80"/>
+    <path class="final-path-trunk" pathLength="1" d="M450 5 V29"/>
+    <path pathLength="1" d="M450 29 V91"/>
+    <path pathLength="1" d="M450 29 Q446 48 400 48 H199 Q150 48 150 91"/>
+    <path pathLength="1" d="M450 29 Q454 48 500 48 H701 Q750 48 750 91"/>
+    <path class="final-path-arrowheads" pathLength="1" d="M150 91 L140 80 M150 91 L160 80 M450 91 L440 80 M450 91 L460 80 M750 91 L740 80 M750 91 L760 80"/>
    </svg>
    <div class="final-path-choices">
     <button type="button" class="final-path" data-action="retry">${icon('switch',92)}<span class="final-path-label">Vyskúšať znova s iným rozpočtom</span></button>
@@ -806,6 +784,29 @@
   animateFinalPaths();
  }
  let identityObserver;
+ function enableIdentityScales(map){
+  if(!map)return;
+  const panel=map.parentElement?.nextElementSibling;
+  if(!panel||!panel.hidden)return;
+  panel.hidden=false;
+  const [exploration,commitment]=panel.querySelectorAll('input');
+  const feedback=panel.querySelector('[role="status"]');
+  const descriptions={
+   borrowed:'Mám zaužívaný spôsob hospodárenia a iné možnosti som zatiaľ veľmi nezvažoval.',
+   own:'Zvážil som viac možností a viem, ktorý spôsob hospodárenia mi vyhovuje.',
+   diffuse:'Zatiaľ som nad možnosťami veľmi nerozmýšľal a svoj spôsob hospodárenia ešte nemám.',
+   exploring:'Zvážil som rôzne možnosti a ešte len zisťujem, ktorá mi vyhovuje.'
+  };
+  panel.oninput=()=>{
+   const x=exploration.valueAsNumber,y=commitment.valueAsNumber;
+   const key=x===2||y===2?'':(x>2?(y>2?'own':'exploring'):(y>2?'borrowed':'diffuse'));
+   for(const tile of map.querySelectorAll('.identity-tile')){
+    tile.classList.toggle('identity-selected',Boolean(key)&&tile.classList.contains('identity-'+key));
+   }
+   const title=map.querySelector('.identity-selected h4');
+   feedback.textContent=title?'Najbližší opis: '+title.textContent+' · '+descriptions[key]:'Týmto odpovediam môže zodpovedať viac opisov.';
+  };
+ }
  function morphIdentityMap(stage){
   const source=stage.querySelector('.identity-matrix');
   const map=stage.querySelector('.identity-map');
@@ -839,11 +840,19 @@
   Promise.all(animations.map(animation=>animation.finished)).then(()=>{
    stage.classList.replace('identity-map-morphing','identity-map-revealed');
    animations.forEach(animation=>animation.cancel());
-  }).catch(()=>stage.classList.remove('identity-map-morphing'));
+   Promise.allSettled(map.getAnimations({subtree:true}).map(a=>a.finished)).then(()=>enableIdentityScales(map));
+  }).catch(()=>{
+   stage.classList.remove('identity-map-morphing');
+   enableIdentityScales(map);
+  });
  }
  function animateFinancialIdentity(scrollArea){
   identityObserver?.disconnect();
-  if(reduced.matches||typeof IntersectionObserver!=='function')return;
+  const map=scrollArea.querySelector('.identity-map-stage');
+  if(reduced.matches||typeof IntersectionObserver!=='function'){
+   enableIdentityScales(map?.querySelector('.identity-map'));
+   return;
+  }
   identityObserver=new IntersectionObserver((entries,observer)=>{
    for(const entry of entries){
     if(entry.intersectionRatio<.2)continue;
@@ -852,11 +861,10 @@
     observer.unobserve(entry.target);
    }
   },{root:scrollArea,threshold:.2});
-  const map=scrollArea.querySelector('.identity-map-stage');
   if(typeof map?.animate==='function'){
    map.classList.add('identity-map-ready');
    identityObserver.observe(map);
-  }
+  }else enableIdentityScales(map?.querySelector('.identity-map'));
   scrollArea.querySelectorAll('.identity-model-figure, .identity-benefits')
    .forEach(element=>identityObserver.observe(element));
  }
@@ -869,9 +877,23 @@
   dialog.innerHTML=financialIdentityContent();
   trigger.focus?.({preventScroll:true});
   dialog.showModal();
-  animateFinancialIdentity(dialog.querySelector('.identity-scroll'));
+  animateFinancialIdentity(dialog.querySelector('.education-dialog-scroll'));
  }
  $('#financial-identity')?.addEventListener('close',()=>identityObserver?.disconnect());
+
+ function educationDialog({title,titleId,glyph,close,content}){
+  return `<div class="education-dialog-layout">
+   <header class="education-dialog-header">
+    <span class="education-dialog-icon" aria-hidden="true">${icon(glyph,24)}</span>
+    <h2 id="${titleId}">${esc(title)}</h2>
+    <button type="button" class="dialog-close" data-action="${close}" aria-label="Zavrieť" autofocus>×</button>
+   </header>
+   <div class="education-dialog-scroll" tabindex="0" role="region" aria-labelledby="${titleId}">
+    ${content}
+    <div class="editor-actions">${primary(close,'Späť k výsledkom')}</div>
+   </div>
+  </div>`;
+ }
 
  function financialIdentityContent(){
   const states=[
@@ -902,12 +924,9 @@
    ['exploring','coins','Ak ešte hľadáš svoj spôsob, skús jednu zmenu.','Na mesiac si nastav automatické odkladanie alebo si pred väčším nákupom nechaj pár dní na rozhodnutie. Všímaj si, či ti to vyhovuje aj po niekoľkých týždňoch.'],
    ['own','switch','Ak máš vlastný systém, občas ho prehodnoť.','Príjem, rodina aj plány sa menia. To, čo ti sedelo pred piatimi rokmi, dnes už môžeš potrebovať nastaviť inak.']
   ];
-  return `<div class="identity-dialog-layout">
-   <header class="identity-dialog-header">
-    <h2 id="financial-identity-title">Kto si, keď ide o peniaze?</h2>
-    <button type="button" class="dialog-close identity-dialog-close" data-action="close-identity" aria-label="Zavrieť finančnú identitu" autofocus>×</button>
-   </header>
-   <div class="identity-scroll" tabindex="0" role="region" aria-label="Obsah o finančnej identite"><div class="identity-inner">
+  return educationDialog({
+   title:'Kto si, keď ide o peniaze?',titleId:'financial-identity-title',glyph:'fingerprint',close:'close-identity',
+   content:`
     <div class="identity-block identity-intro">
      <p>Predstav si dvoch ľudí, ktorí zarábajú rovnako, bývajú v podobných bytoch a majú podobné výdavky. Jeden má pocit, že svoje financie zvláda. Druhý má z peňazí často obavy. Aj pri podobnom zostatku môžu svojim peniazom inak rozumieť a svojim rozhodnutiam rôzne dôverovať.</p>
      <p>Časom zisťujeme, aká práca nás baví, na čom nám záleží alebo ako chceme tráviť voľný čas. Podobne si vytvárame predstavu o sebe aj pri peniazoch. Hovorí sa jej <strong>finančná identita</strong>.</p>
@@ -933,9 +952,9 @@
     </section>
     <section class="identity-block" aria-labelledby="identity-paths-title">
      <h3 id="identity-paths-title">Ako si môžeš budovať vlastnú finančnú identitu?</h3>
-     <p>Vyber si krok, ktorý ti dáva zmysel práve teraz.</p>
+     <p>Šípky ukazujú, ako sa prístup k peniazom môže časom meniť.</p>
      <figure class="identity-figure">
-      <div class="identity-map-stage" aria-hidden="true">
+      <div class="identity-map-stage">
        ${matrix}
        <div class="identity-map">
         ${states.map(([key,title])=>`<div class="identity-tile identity-${key}"><h4>${title}</h4></div>`).join('')}
@@ -949,7 +968,17 @@
         <span class="identity-map-review">Prehodnoť prevzaté návyky</span><span class="identity-map-own">Nájdi si vlastný prístup</span><span class="identity-map-start">Prebuď svoj záujem</span>
        </div>
       </div>
-      <figcaption>Mapa ilustruje možné smery zmeny. Od prevzatých návykov sa dá prejsť k skúšaniu možností alebo rovno k vlastnému prístupu. Záujem o peniaze môže byť prvý krok k skúšaniu. Jednotlivé šípky ukazujú možnosti, ktoré si môžeš vyskúšať podľa svojej situácie.</figcaption>
+      <figcaption class="identity-scales" hidden>
+       <h4>A kde sa dnes vidíš ty?</h4>
+       <p>Mapa podľa tvojich odpovedí orientačne ukáže, ktorý opis ti môže byť blízky.</p>
+       <label for="identity-exploration">Nakoľko som zvažoval rôzne spôsoby hospodárenia?</label>
+       <input id="identity-exploration" type="range" min="0" max="4" value="2" aria-describedby="identity-exploration-ends">
+       <div id="identity-exploration-ends"><span>Takmer vôbec</span><span>Zvážil som viac možností</span></div>
+       <label for="identity-commitment">Nakoľko mám jasno v tom, ako chcem hospodáriť?</label>
+       <input id="identity-commitment" type="range" min="0" max="4" value="2" aria-describedby="identity-commitment-ends">
+       <div id="identity-commitment-ends"><span>Ešte v tom nemám jasno</span><span>Viem, čo mi vyhovuje</span></div>
+       <p role="status">Nastav si oba posuvníky podľa seba.</p>
+      </figcaption>
      </figure>
      <ul class="identity-actions">
       ${actions.map(([key,glyph,title,description])=>`<li><span class="identity-tile identity-${key}">${icon(glyph,24)}</span><div><h4>${title}</h4><p>${description}</p></div></li>`).join('')}
@@ -963,9 +992,8 @@
      <p><strong>Aj krátka pravidelná chvíľa ti môže pomôcť lepšie sa vyznať vo vlastných peniazoch.</strong></p>
     </section>
     <p class="identity-sources">Model podľa Marciu (1966) a Barbera a kol. (2011). Zjednodušené edukačné spracovanie podľa <a href="https://doi.org/10.1007/s10834-025-10054-8">Sorgente a kol. (2026)</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). K znalostiam a dôvere vo vlastné schopnosti <a href="https://doi.org/10.1111/joca.12002">Shim a kol. (2013)</a>.</p>
-    <div class="editor-actions">${primary('close-identity','Späť k výsledkom')}</div>
-   </div></div>
-  </div>`;
+   `
+  });
  }
 
  const adviceEnvelope=`<div class="advice-envelope-example" aria-hidden="true">
@@ -977,9 +1005,9 @@
   const item=BudgetAdvice[key];if(!item)return;
   $('#info-dialog').classList.add('advice-dialog');
   const next=item.next;
-  $('#info-dialog').innerHTML=`<button class="dialog-close" data-action="close-info" aria-label="Zavrieť tipy">×</button>
-   <span class="advice-dialog-icon">${icon(item.icon,32)}</span>
-   <h2 id="info-title">${esc(item.title)}</h2>
+  $('#info-dialog').innerHTML=educationDialog({
+   title:item.title,titleId:'info-title',glyph:item.icon,close:'close-info',
+   content:`
    <p class="advice-intro">${esc(item.intro)}</p>
    <ol class="advice-steps">${item.steps.map(([heading,text,illustration],i)=>`<li>
     <span class="advice-step-number" aria-hidden="true">0${i+1}</span>
@@ -994,7 +1022,8 @@
     <ul class="advice-courses">${next.links.map(([text,url])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}<span aria-hidden="true">↗</span></a></li>`).join('')}</ul>
     <p class="advice-course-note"><em>${esc(next.note)}</em></p>
    </section>
-   <div class="editor-actions">${primary('close-info','Späť k výsledkom')}</div>`;
+   `
+  });
   $('#info-dialog').showModal();
  }
  function eventList(){return `<details class="year-event-list"><summary>Udalosti roka</summary><div>${run.events.map(raw=>{const e=presentEvent(raw);return `<button data-action="inspect" data-day="${E.diffDays(`${run.year}-01-01`,e.date)}">${icon(e.icon,18)}<span>${date(e.date)} · ${esc(e.name)}</span><strong>${e.damageAmount?`Škoda <s>${money(e.damageAmount)}</s> · spoluúčasť ${money(e.deductible)}`:e.included||e.type==='covered'?'navyše 0 €':`${e.type==='extraIncome'?'+':'−'}${money(E.cents(e.amount))}`}</strong></button>`;}).join('')}</div></details>`;}
@@ -1005,7 +1034,7 @@
  }
  function yearCrisisImpact(row){
   if(!run.crisis||row.date<run.crisis.date)return '';
-  const turbo=run.turbo?.enabled&&row.date>=run.turbo.date,impact=turbo?YearChoices.turboPlan(budget):YearChoices.crisisPlan(budget,run);
+  const turbo=run.turbo?.enabled&&row.date>=run.turbo.date,impact=turbo?YearChoices.turboPlan(budget,run):YearChoices.crisisPlan(budget,run);
   return `<aside class="year-austerity-impact ${turbo?'is-turbo':''}"><span class="eyebrow">${turbo?'TURBO REŽIM':'ÚSPORNÝ REŽIM'} · OD ${date(E.addDays(turbo?run.turbo.date:run.crisis.date,1))}</span><strong>Radosti <s>${money(impact.before)}</s> → ${money(impact.after)} / mesiac</strong><p>Hra pozastavila automatické nákupy nad plán.</p><p>Na konci mesiaca hra nechá na účte 100 € a sumu na nesplatený dlh. Zvyšok odloží.</p>${row.surplusReserve||row.surplusFuture?`<p><strong>Tento mesiac išlo bokom</strong> ${money(row.surplusReserve)} do rezervy · ${money(row.surplusFuture)} na budúcnosť.</p>`:''}</aside>`;
  }
  function taxRefundSummary(row){
@@ -1024,6 +1053,7 @@
    return `<button class="year-month-tile ${current?'is-current':''} ${seen?'is-complete':'is-pending'} ${m.available<0&&seen?'has-deficit':''}" data-action="year-month" data-month="${m.month}" ${seen?'':'disabled'} aria-pressed="${current}" aria-label="${months[m.month]}${seen?': účet a rezerva '+money(m.available)+(m.firstGap?', počas mesiaca nedostatok':''):', ešte neprehrané'}"><span class="tile-month">${months[m.month]}${seen?`<b class="month-status status-${status.tone}" data-year-status role="img" aria-label="${status.label}" title="${status.label}">${status.symbol}</b>`:''}</span><strong ${current?'data-year-total':''}>${seen?money(m.available):'—'}</strong><span class="tile-bar" aria-hidden="true"><i style="width:${seen?Math.abs(m.available)/scale*100:0}%"></i></span></button>`;
   }).join('')}</div><details class="year-explanation"><summary>Čo ukazujú mesiace?</summary><p>Kruh a políčka ukazujú účet a rezervu spolu, každý mesiac v rovnakej mierke. Zelená fajka znamená, že platby vyšli a peniaze ešte zostali. Žltá pomlčka znamená presne nulu. Žltý výkričník označuje mínus, ktoré sa do konca mesiaca vyrovnalo. Červený označuje mínus aj na konci mesiaca.</p></details>`;
  }
+ const overdraftNote='<p class="year-overdraft-note">Keď sa mínus opakuje, časť každej ďalšej výplaty padne na vyrovnanie dlhu. Pri povolenom prečerpaní platíš aj úroky za dni v mínuse. Hra náklady za mínus na účte nepripočítava.</p>';
  function openYearDecision(checkpoint,snapshot){
   if(step!=='year'||yearDecision)return;
   stop();yearDecision={...checkpoint,snapshot};const dialog=$('#year-decision');
@@ -1031,7 +1061,18 @@
   const balances=`<div class="year-choice-balances"><span>Na účte <strong>${money(snapshot.checking)}</strong></span><span>Rezerva <strong>${money(snapshot.reserve)}</strong></span><span>Na budúcnosť <strong>${money(snapshot.future)}</strong></span></div>`;
   if(checkpoint.kind==='purchase'){
    const item=YearChoices.offer(snapshot,run,checkpoint.eventId),number=run.events.filter(e=>e.decision&&e.decision!=='pending').length+1,total=run.events.filter(e=>e.decision).length;
-   dialog.innerHTML=`<span class="eyebrow">TERAZ ROZHODUJEŠ TY · ${number} / ${total}</span><span class="year-choice-icon">${icon(item.icon,32)}</span><h2 id="year-decision-title">${esc(item.title)}</h2><p>${esc(item.text)}</p><strong class="year-choice-price">${money(E.cents(item.amount))}</strong>${balances}<div class="year-choice-impact ${item.canBuy?'':'is-empty'}">${item.canBuy?`<p>Na účte po kúpe zostane <strong>${money(item.afterChecking)}</strong></p>${item.reserveDraw?`<p class="year-reserve-impact">${character?'Z rezervy ubudne':'Z rezervy ti ubudne'} <strong>${money(item.reserveDraw)}</strong>.<small>Po kúpe v rezerve zostane ${money(item.afterReserve)}.</small></p>`:''}`:''}</div><div class="year-choice-actions"><span class="year-buy-wrap"><button class="button primary" data-action="year-buy">Áno, kúpiť</button><span class="year-money-tooltip" id="year-money-tooltip" role="tooltip" hidden></span></span><button class="button year-choice-no" data-action="year-decline">Teraz nie</button></div>`;
+   const nextPlan=character&&!item.yes&&item.canBuy?YearChoices.moreForJoy(budget,run,snapshot.date):null;
+   const offerHeader=item.id==='black-friday'?`<div class="black-friday-poster">
+    <h2 id="year-decision-title">${esc(item.title)}</h2>
+    <div class="black-friday-product">Bezdrôtové slúchadlá</div>
+    <div class="black-friday-prices"><del aria-label="Pôvodná cena">${money(E.cents(item.regularPrice))}</del>
+     <strong aria-label="Akciová cena">${money(E.cents(item.amount))}</strong>
+     <b class="black-friday-discount">−${money(E.cents(item.regularPrice-item.amount))}</b></div>
+   </div><p>${esc(item.text)}</p>`:item.id==='christmas'?`<div class="christmas-gift-card">
+    <span aria-hidden="true">${icon('gift',32)}</span><h2 id="year-decision-title">${esc(item.title)}</h2>
+   </div><p>${esc(item.text)}</p><strong class="year-choice-price">${money(E.cents(item.amount))} navyše</strong>`:`<span class="year-choice-icon">${icon(item.icon,32)}</span><h2 id="year-decision-title">${esc(item.title)}</h2><p>${esc(item.text)}</p><strong class="year-choice-price">${money(E.cents(item.amount))}</strong>`;
+   dialog.innerHTML=`<span class="eyebrow">TERAZ ROZHODUJEŠ TY · ${number} / ${total}</span>${offerHeader}${balances}<div class="year-choice-impact ${item.canBuy?'':'is-empty'}">${item.canBuy?`<p>Na účte po kúpe zostane <strong>${money(item.afterChecking)}</strong></p>${item.reserveDraw?`<p class="year-reserve-impact">${character?'Z rezervy ubudne':'Z rezervy ti ubudne'} <strong>${money(item.reserveDraw)}</strong>.<small>Po kúpe v rezerve zostane ${money(item.afterReserve)}.</small></p>`:''}`:''}</div><div class="year-choice-actions"><span class="year-buy-wrap"><button class="button primary" data-action="year-buy">${esc(item.yes||'Áno, kúpiť')}</button><span class="year-money-tooltip" id="year-money-tooltip" role="tooltip" hidden></span></span><button class="button year-choice-no" data-action="year-decline">${esc(item.no||'Teraz nie')}</button></div>`;
+   if(nextPlan)dialog.innerHTML+=`<div class="year-rescue-cut"><strong>Viac na radosti aj v ďalších mesiacoch?</strong><p>Od budúceho mesiaca pôjde na radosti o ${money(nextPlan.extraJoy)} viac. Na odkladanie zostane ${money(nextPlan.saving)} mesačne.</p><button class="button year-choice-no" data-action="year-buy" data-plan="more-joy">Kúpiť a upraviť mesačný plán</button></div>`;
   }else if(checkpoint.kind==='tax-refund'){
    const amount=run.taxRefund.amount,canUseRefund=snapshot.checking>=amount;
    dialog.innerHTML=`<span class="year-choice-icon">${icon('euro',32)}</span><h2 id="year-decision-title">${character?'Postava dostala daňový preplatok':'Vrátili ti preplatok na dani'}</h2><strong class="year-choice-price is-income">+ ${money(amount)}</strong><p>${character?`Zamestnávateľ postave vlani zrazil o ${money(amount)} viac, než mala zaplatiť na dani.`:`Pri ročnom zúčtovaní preddavkov na daň vyšlo, že ti zamestnávateľ za minulý rok zrazil o ${money(amount)} viac, než bola tvoja daň.`}</p>${balances}${canUseRefund?`<p>Čo spravíš s peniazmi?</p><div class="year-choice-actions"><button class="button primary" data-action="year-tax-refund" data-kind="spend">Niečo si za ${money(amount)} kúpim</button><button class="button year-choice-no" data-action="year-tax-refund" data-kind="save">Odložím ${money(amount)} na budúcnosť</button></div>`:'<p>Preplatok pomohol pokryť mínus na účte.</p>'}<button class="text-link year-choice-later" data-action="year-tax-refund" data-kind="keep">${canUseRefund?'Ponechám na účte':'Pokračovať'}</button>`;
@@ -1042,17 +1083,18 @@
    dialog.innerHTML=`<span class="eyebrow">REZERVA A BUDÚCNOSŤ</span><h2 id="year-decision-title">Čo ak príde nečakaný výdavok?</h2><p>Za posledné dva mesiace išlo na budúcnosť aspoň 10 % mesačného príjmu a do rezervy menej ako 5 %. Teraz je v rezerve <strong>${money(snapshot.reserve)}</strong>.</p><p>Časť ďalších vkladov môžeš presmerovať do rezervy. Hra sa do nej pokúsi odložiť aspoň <strong>${money(projection.reserveMinimum)}</strong> mesačne. Keď rezerva pokryje tri mesiace výdavkov, vklady sa vrátia k pôvodnému rozdeleniu.</p><div class="year-choice-actions"><button class="button primary" data-action="year-reserve-review" data-enabled="yes">Teraz posilniť rezervu</button><button class="button year-choice-no" data-action="year-reserve-review" data-enabled="no">Nechať vklady podľa plánu</button></div>`;
   }else if(checkpoint.kind==='reserve'){
    const monthsCovered=snapshot.reserve/projection.monthlyExpenses,atCap=monthsCovered>=6;
-   yearDecision.reserveShare=atCap?100:50;yearDecision.monthlyContribution=budget.saving.reduce((sum,row)=>sum+E.cents(row.amount),0);
+   const nextBudget=Y.monthlyBudget(budget,run,E.addDays(snapshot.date,1));
+   yearDecision.reserveShare=atCap?100:50;yearDecision.monthlyContribution=nextBudget.saving.reduce((sum,row)=>sum+E.cents(row.amount),0);
    if(!yearDecision.monthlyContribution)yearDecision.monthlyContribution=projection.ledger.filter(e=>e.surplus&&e.date.slice(0,7)===snapshot.date.slice(0,7)).reduce((sum,e)=>sum+e.amount,0);
    const monthlyCut=YearChoices.reserveJoyCut(budget,run);
    dialog.innerHTML=`<span class="eyebrow">REZERVA</span><h2 id="year-decision-title">Kam pôjdu ďalšie vklady?</h2><p>${character?'Postava má v rezerve':'V rezerve máš'} <strong>${money(snapshot.reserve)}</strong>. To pokryje aspoň ${atCap?'6 mesiacov':'3 mesiace'} plánovaných výdavkov (${money(projection.monthlyExpenses)} / mesiac).</p><p>Časť ďalších vkladov môže ísť na budúcnosť. Táto voľba sa týka len nových vkladov.</p><label class="year-reserve-label" for="year-reserve-share">Koľko z ďalších vkladov do rezervy presmeruješ na budúcnosť?</label><input id="year-reserve-share" type="range" min="0" max="100" step="10" value="${yearDecision.reserveShare}" style="--fill:${yearDecision.reserveShare}%" ${atCap?'disabled':''}><output class="year-reserve-preview" id="year-reserve-preview" for="year-reserve-share" aria-live="polite"></output><div class="year-choice-actions"><button class="button primary" data-action="year-reserve" data-kind="redirect">Áno, investovať 50 %</button>${atCap?'':`<button class="button year-choice-no" data-action="year-reserve" data-kind="keep">Pokračovať v budovaní rezervy do 6 mesiacov</button>`}</div>${monthlyCut?`<div class="year-rescue-cut"><strong>Odkladať ešte viac</strong><p>Znížiš výdavky na jedlo vonku, oblečenie a voľný čas o 10 %. Z toho môžeš odložiť navyše až <strong>${money(monthlyCut)}</strong> mesačne. Keď rezerva pokryje 6 mesiacov výdavkov, ďalšie peniaze pôjdu na budúcnosť.</p><button class="button year-choice-no" data-action="year-reserve" data-kind="cut">Uskromniť sa a viac odkladať</button></div>`:''}<p class="year-reserve-context">Nové rozdelenie platí od budúceho mesiaca. Keď rezerva pokryje 6 mesiacov výdavkov, ďalšie vklady pôjdu na budúcnosť. Skutočná investícia môže získať aj stratiť na hodnote. Hra zmeny hodnoty investície nesimuluje.</p>`;
    updateReserveDecision();
   }else if(checkpoint.kind==='turbo'){
-   const impact=YearChoices.turboPlan(budget);
-   dialog.innerHTML=`<span class="eyebrow">ÚSPORNÝ PLÁN STÁLE NESTAČÍ</span><h2 id="year-decision-title">Zapnúť turbo a rýchlejšie znížiť mínus?</h2><p>Úsporný režim beží aspoň tri mesiace a peniaze stále chýbajú. S turbom pôjde od budúceho mesiaca do konca roka na plánované radosti 0 €. Na vyrovnanie mínusu tak ostane viac.</p><div class="year-crisis-comparison"><span>Plánované radosti mesačne</span><strong><s>${money(impact.before)}</s><span aria-hidden="true">→</span>${money(impact.after)}</strong><small>Potraviny, bývanie, doprava aj splátky pokračujú. Ponuky nákupov zostávajú na tvojom rozhodnutí.</small></div><p class="year-turbo-context">Pri skutočnom účte môže mínus znamenať úroky alebo poplatky. Hra náklady za mínus na účte nepripočítava.</p><div class="year-choice-actions"><button class="button primary" data-action="year-turbo" data-enabled="yes">Zapnúť turbo režim</button><button class="button year-choice-no" data-action="year-turbo" data-enabled="no">Nechať úsporný režim</button></div>`;
+   const impact=YearChoices.turboPlan(budget,run);
+   dialog.innerHTML=`<span class="eyebrow">ÚSPORNÝ PLÁN STÁLE NESTAČÍ</span><h2 id="year-decision-title">Zapnúť turbo a rýchlejšie znížiť mínus?</h2><p>Úsporný režim beží aspoň tri mesiace a peniaze stále chýbajú. S turbom pôjde od budúceho mesiaca do konca roka na plánované radosti 0 €. Na vyrovnanie mínusu tak ostane viac.</p><div class="year-crisis-comparison"><span>Plánované radosti mesačne</span><strong><s>${money(impact.before)}</s><span aria-hidden="true">→</span>${money(impact.after)}</strong><small>Potraviny, bývanie, doprava aj splátky pokračujú. Ponuky nákupov zostávajú na tvojom rozhodnutí.</small></div>${overdraftNote}<div class="year-choice-actions"><button class="button primary" data-action="year-turbo" data-enabled="yes">Zapnúť turbo režim</button><button class="button year-choice-no" data-action="year-turbo" data-enabled="no">Nechať úsporný režim</button></div>`;
   }else if(checkpoint.kind==='crisis'){
    const impact=YearChoices.crisisPlan(budget,run);
-   dialog.innerHTML=`<span class="eyebrow">HERNÉ PRAVIDLO · ÚSPORNÝ REŽIM</span><h2 id="year-decision-title">Dva mesiace v mínuse</h2><p>Dva mesiace po sebe chýbali peniaze aj na konci mesiaca. Od budúceho mesiaca hra zníži sumu na radosti.</p><div class="year-crisis-comparison"><span>Radosti mesačne</span><strong><s>${money(impact.before)}</s><span aria-hidden="true">→</span>${money(impact.after)}</strong><small>Automatické nákupy nad plán sa zastavia. Pri ďalších ponukách rozhodneš ty.</small></div><p class="year-crisis-note">Základné platby aj splátky pokračujú. Na konci mesiaca hra nechá na účte 100 € a sumu potrebnú na splatenie dlhu. Zvyšok bežne rozdelí z 90 % do rezervy a z 10 % na budúcnosť.</p><button class="button primary year-crisis-start" data-action="year-crisis">Zapnúť úsporný režim</button>`;
+   dialog.innerHTML=`<span class="eyebrow">HERNÉ PRAVIDLO · ÚSPORNÝ REŽIM</span><h2 id="year-decision-title">Dva mesiace v mínuse</h2><p>Dva mesiace po sebe chýbali peniaze aj na konci mesiaca. Od budúceho mesiaca hra zníži sumu na radosti.</p><div class="year-crisis-comparison"><span>Radosti mesačne</span><strong><s>${money(impact.before)}</s><span aria-hidden="true">→</span>${money(impact.after)}</strong><small>Automatické nákupy nad plán sa zastavia. Pri ďalších ponukách rozhodneš ty.</small></div><p class="year-crisis-note">Základné platby aj splátky pokračujú. Na konci mesiaca hra nechá na účte 100 € a sumu potrebnú na splatenie dlhu. Zvyšok bežne rozdelí z 90 % do rezervy a z 10 % na budúcnosť.</p>${overdraftNote}<button class="button primary year-crisis-start" data-action="year-crisis">Zapnúť úsporný režim</button>`;
   }else{
    const offer=YearChoices.loan(snapshot),saving=budget.consumption.filter(r=>['outside','clothes','leisure'].includes(r.id)).reduce((sum,r)=>sum+E.cents(r.amount),0)*.1;
    dialog.innerHTML=`<span class="eyebrow">NA PLATBY CHÝBAJÚ PENIAZE</span><h2 id="year-decision-title">Čo teraz?</h2>${balances}<div class="year-rescue-offer"><span class="loan-opportunity-badge">Jedinečná príležitosť!</span><span>Peniaze na účet hneď</span><strong>+ ${money(E.cents(offer.principal))}</strong><p>Herná pôžička: ${offer.term} splátok, približne ${money(offer.payment)} mesačne od budúceho mesiaca. Spolu ${money(offer.total)}, z toho cena pôžičky ${money(offer.cost)}.</p><button class="button primary" data-action="year-rescue" data-kind="loan">Vziať pôžičku</button></div><div class="year-rescue-cut"><strong>O 10 % menej na radosti</strong><p>Od zajtra pôjde menej na radosti aj na automatické nákupy nad plán. Za celý mesiac je to na radostiach asi o ${money(Math.round(saving))} menej. Dnešné mínus zostáva. Na konci mesiaca hra nechá na účte 100 € a sumu na nesplatený dlh. Zvyšok bežne rozdelí z 90 % do rezervy a z 10 % na budúcnosť.</p><button class="button year-choice-no" data-action="year-rescue" data-kind="cut">Znížiť radosti o 10 %</button></div><button class="text-link year-choice-later" data-action="year-rescue" data-kind="none">Pokračovať bez zmeny</button>`;
@@ -1061,13 +1103,14 @@
  }
  function updateReserveDecision(){
   if(yearDecision?.kind!=='reserve')return;
-  const share=yearDecision.reserveShare,allocation=Y.reserveAllocation(budget,{share,expenseBase:projection.monthlyExpenses},yearDecision.snapshot,share,yearDecision.monthlyContribution);
+  const share=yearDecision.reserveShare,nextBudget=Y.monthlyBudget(budget,run,E.addDays(yearDecision.snapshot.date,1));
+  const allocation=Y.reserveAllocation(nextBudget,{share,expenseBase:projection.monthlyExpenses},yearDecision.snapshot,share,yearDecision.monthlyContribution);
   $('#year-reserve-preview').innerHTML=`<strong>${share} % na budúcnosť</strong><span>Rezerva ${money(allocation.reserve)} / mesiac</span><span>Budúcnosť ${money(allocation.future)} / mesiac</span>${budget.saving.some(row=>row.amount>0)?'':'<small>Orientačne podľa prebytku posledného mesiaca.</small>'}`;
   $('#year-reserve-share').setAttribute('aria-valuetext',`${share} %, rezerva ${money(allocation.reserve)}, budúcnosť ${money(allocation.future)}`);
   $('#year-reserve-share').style.setProperty('--fill',share+'%');
   $('#year-decision [data-action="year-reserve"][data-kind="redirect"]').textContent=`Áno, investovať ${share} %`;
  }
- function resolveYearDecision(answer){
+ function resolveYearDecision(answer,adjustPlan=false){
   if(!yearDecision)return;
   const {kind,eventId,snapshot}=yearDecision;
   if(kind==='purchase'&&answer&&!YearChoices.offer(snapshot,run,eventId).canBuy){
@@ -1080,7 +1123,7 @@
    const button=$('#year-decision [data-action="year-buy"]');button.textContent='Potvrdiť nákup';
    button.classList.add('is-reconsidering');button.setAttribute('aria-label','Skutočne kúpiť aj v turbo režime?');button.focus();return;
   }
-  const updated=kind==='tax-refund'?YearChoices.chooseTaxRefund(run,snapshot,answer):kind==='purchase'?YearChoices.purchase(run,eventId,answer,snapshot):kind==='crisis'?YearChoices.activateCrisis(run,snapshot):kind==='turbo'?YearChoices.activateTurbo(run,snapshot,answer):kind==='joy-review'?YearChoices.reviewJoy(run,snapshot,answer,budget):kind==='reserve-review'?YearChoices.reviewReserve(run,snapshot,answer,projection):kind==='reserve'?YearChoices.directReserve(run,snapshot,answer==='cut'?0:answer,projection.monthlyExpenses,answer==='cut'?budget:null):YearChoices.rescue(run,answer,snapshot);
+  const updated=kind==='tax-refund'?YearChoices.chooseTaxRefund(run,snapshot,answer):kind==='purchase'?YearChoices.purchase(run,eventId,answer,snapshot,adjustPlan&&character?budget:null):kind==='crisis'?YearChoices.activateCrisis(run,snapshot):kind==='turbo'?YearChoices.activateTurbo(run,snapshot,answer):kind==='joy-review'?YearChoices.reviewJoy(run,snapshot,answer,budget):kind==='reserve-review'?YearChoices.reviewReserve(run,snapshot,answer,projection):kind==='reserve'?YearChoices.directReserve(run,snapshot,answer==='cut'?0:answer,projection.monthlyExpenses,answer==='cut'?budget:null):YearChoices.rescue(run,answer,snapshot);
   if(updated===run)return;
   run=updated;projection=Y.simulate(budget,run);updateTopbarAmulet(snapshot.date);yearDecision=null;$('#year-decision').close();yearContinuation=snapshot;yearMotion?.reset();
   playing=true;scene(true);if((kind==='purchase'&&answer)||(kind==='tax-refund'&&answer==='spend'))sound?.play('expense');else if(kind==='tax-refund'&&answer==='save')sound?.play('transfer');else if(kind==='rescue'&&answer==='loan')sound?.play('income');
@@ -1259,9 +1302,16 @@
  document.addEventListener('submit',e=>{if(e.target.id!=='annual-budget')return;e.preventDefault();saveScreen();if(!editing&&screenHistory[screenIndex+1]?.step==='question')restoreScreen(screenIndex+1);else if(editing)launch(true);else nav('question');});
  document.addEventListener('keydown',e=>{if(e.target.matches('g[data-action]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
  document.addEventListener('click',e=>{if(e.target.id==='discipline-scale'){haptic(e.target.value);selectAnswer(e.target.value);return;}const b=e.target.closest('[data-action]');if(!b)return;const a=b.dataset.action;
+  if(a==='badge-description'){
+   const group=b.closest('.tendency-options');
+   for(const option of group.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===b));
+   $('#badge-description').textContent=badgeDescriptions[b.dataset.badge];
+   return;
+  }
+
   if(a==='finish'){window.location.replace(new URL('./index.html',window.location.href).href);return;}
   saveScreen();
-  if(yearDecision){if(a==='year-reserve'&&yearDecision.kind==='reserve')resolveYearDecision(b.dataset.kind==='redirect'?yearDecision.reserveShare:b.dataset.kind==='cut'?'cut':0);else if(a==='year-tax-refund'&&yearDecision.kind==='tax-refund')resolveYearDecision(b.dataset.kind);else if(a==='year-joy-review'&&yearDecision.kind==='joy-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-reserve-review'&&yearDecision.kind==='reserve-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-turbo'&&yearDecision.kind==='turbo')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-crisis'&&yearDecision.kind==='crisis')resolveYearDecision('crisis');else if(a==='year-buy'||a==='year-decline')resolveYearDecision(a==='year-buy');else if(a==='year-rescue')resolveYearDecision(b.dataset.kind);return;}
+  if(yearDecision){if(a==='year-reserve'&&yearDecision.kind==='reserve')resolveYearDecision(b.dataset.kind==='redirect'?yearDecision.reserveShare:b.dataset.kind==='cut'?'cut':0);else if(a==='year-tax-refund'&&yearDecision.kind==='tax-refund')resolveYearDecision(b.dataset.kind);else if(a==='year-joy-review'&&yearDecision.kind==='joy-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-reserve-review'&&yearDecision.kind==='reserve-review')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-turbo'&&yearDecision.kind==='turbo')resolveYearDecision(b.dataset.enabled==='yes');else if(a==='year-crisis'&&yearDecision.kind==='crisis')resolveYearDecision('crisis');else if(a==='year-buy'||a==='year-decline')resolveYearDecision(a==='year-buy',b.dataset.plan==='more-joy');else if(a==='year-rescue')resolveYearDecision(b.dataset.kind);return;}
   if(a==='screen-back'){if(screenIndex>0)restoreScreen(screenIndex-1);return;}
   if(a==='screen-forward'){if(screenIndex<screenHistory.length-1)restoreScreen(screenIndex+1);return;}
   const nextStep=screenHistory[screenIndex+1]?.step;

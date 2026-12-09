@@ -2,54 +2,90 @@
  'use strict';
 
  const Y=typeof module!=='undefined'?require('./year-engine'):root.YearEngine;
+ const C=typeof module!=='undefined'?require('./year-choices'):root.YearChoices;
  const states={
-  today:{id:'today',symbol:'Okrídlené euro'},
-  split:{id:'split',symbol:'Delený odznak'},
-  later:{id:'later',symbol:'Trezor'}
+  today:{id:'today',label:'Míňač',symbol:'Okrídlené euro'},
+  split:{id:'split',label:'Napoly',symbol:'Delený odznak'},
+  later:{id:'later',label:'Sporič',symbol:'Trezor'}
  };
+ const levels=[states.today,states.split,states.later];
 
  function initial(share){
   return share<40?states.today:share<70?states.split:states.later;
  }
 
- function planChanges(budget,run,date){
-  if(!date)return [];
-  const joy=Y.monthlyJoy(budget),saving=Y.totals(budget).saving,room=joy+saving;
-  const cut=Y.monthlyJoyCut(budget),reservePlan=run.reservePlan;
-  const changes=[
-   cut&&run.rescue?.kind==='cut'&&(!run.crisis||run.rescue.date<=run.crisis.date)&&{kind:'rescue-cut',date:run.rescue.date,joy:joy-cut},
-   cut&&run.joyReview?.accepted&&{kind:'joy-cut',date:run.joyReview.date,joy:joy-cut},
-   cut&&reservePlan?.cutJoy&&{kind:'joy-cut',date:reservePlan.date,joy:joy-cut},
-   run.reserveReview?.accepted&&{kind:'reserve-first',date:run.reserveReview.date},
-   reservePlan?.share>0&&{kind:'redirect',date:reservePlan.date,share:reservePlan.share},
-   joy&&run.turbo?.enabled&&{kind:'turbo',date:run.turbo.date,joy:0}
-  ].filter(change=>change&&change.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
-  return changes.map(change=>({...change,cut,...(change.joy!==undefined&&room
-   ?{state:initial(100*(room-change.joy)/room)}:{})}));
- }
-
- function atDate(preference,budget,run,date){
-  return planChanges(budget,run,date).findLast(change=>change.state)?.state||initial(preference);
- }
-
- function yearMoment(budget,run,projection,preference){
-  const changes=planChanges(budget,run,projection.final.date);
-  let state=initial(preference),transition;
-  for(const change of changes){
-   if(change.state&&change.state!==state){
-    transition=change;
-    state=change.state;
+ function progress(preference,run,date){
+  const start=initial(preference);
+  if(!run||!date)return {state:start,change:null};
+  const choices=[];
+  function add(direction,kind,decision,details){
+   if(decision.date<=date)choices.push({direction,kind,date:decision.date,order:decision.decisionOrder||0,...details});
+  }
+  const refund=run.taxRefund,rescue=run.rescue;
+  if(refund?.decision==='save'||(refund?.decision==='spend'&&refund.amount>10000))add(refund.decision,'refund',refund,{refund});
+  const planPurchase=run.spendingPlan&&(run.spendingPlan.eventId||run.events.find(event=>event.date===run.spendingPlan.date&&event.decision==='bought')?.id);
+  for(const event of run.events){
+   if(planPurchase&&event.id===planPurchase)add('spend','spending-plan',event);
+   else if(event.decision==='bought'&&event.amount>100)add('spend','purchase',event,{event});
+   if(event.decision==='declined'&&event.offerId&&event.offerId!=='summer-boat'&&event.couldBuy!==false&&C.offers.find(item=>item.id===event.offerId)?.amount>100)add('save','decline',event,{event});
+  }
+  if(rescue?.kind==='loan')add('spend','loan',rescue);
+  if(rescue?.kind==='cut')add('save','rescue-cut',rescue);
+  if(run.joyReview?.accepted)add('save','joy-cut',run.joyReview);
+  if(run.reservePlan?.cutJoy)add('save','joy-cut',run.reservePlan);
+  if(run.turbo?.enabled)add('save','turbo',run.turbo);
+  choices.sort((a,b)=>a.date.localeCompare(b.date)||a.order-b.order);
+  let level=levels.indexOf(start),streak=0,direction=null,change=null;
+  for(const choice of choices){
+   streak=choice.direction===direction?streak+1:1;
+   direction=choice.direction;
+   if(direction==='save'&&streak!==3)continue;
+   streak=0;
+   const next=Math.max(0,Math.min(levels.length-1,level+(direction==='spend'?-1:1)));
+   if(next!==level){
+    change={from:levels[level],choice};
+    level=next;
    }
   }
-  if(transition||changes.length)return transition||changes.at(-1);
+  return {state:levels[level],change};
+ }
+
+ function atDate(preference,run,date){
+  return progress(preference,run,date).state;
+ }
+
+ function planChanges(budget,run,date){
+  const cut=Y.monthlyJoyCut(budget),reservePlan=run.reservePlan;
+  const spending=run.spendingPlan;
+  const rescueBudget=run.rescue?.date?Y.monthlyBudget(budget,run,run.rescue.date):budget;
+  const rescueCut=Y.monthlyJoyCut(rescueBudget);
+  return [
+   spending&&{...spending,kind:'spending-plan'},
+   rescueCut&&run.rescue?.kind==='cut'&&{kind:'rescue-cut',date:run.rescue.date,cut:rescueCut},
+   cut&&run.joyReview?.accepted&&{kind:'joy-cut',date:run.joyReview.date,cut},
+   cut&&reservePlan?.cutJoy&&{kind:'joy-cut',date:reservePlan.date,cut},
+   run.reserveReview?.accepted&&{kind:'reserve-first',date:run.reserveReview.date},
+   reservePlan?.share>0&&{kind:'redirect',date:reservePlan.date,share:reservePlan.share},
+   run.turbo?.enabled&&{kind:'turbo',date:run.turbo.date}
+  ].filter(change=>change&&change.date<=date).sort((a,b)=>a.date.localeCompare(b.date));
+ }
+
+ function yearMoment(budget,run,projection,change){
+  const plans=planChanges(budget,run,projection.final.date),choice=change?.choice;
   const purchases=run.events.filter(event=>event.decision==='bought');
-  const reservePurchase=purchases.find(event=>event.reserveDraw>0);
-  if(reservePurchase)return {kind:'purchase',event:reservePurchase};
+  const reservePurchase=purchases.find(event=>event.reserveDraw>0),loan=projection.loanBorrowed;
+  const purchase=purchases.length&&{kind:'purchase',event:reservePurchase||purchases[0],purchaseCount:purchases.length,loan};
+  const borrowed=loan&&{kind:'loan',amount:loan};
+  if(choice?.kind==='purchase')return {...purchase,event:choice.event};
+  if(choice?.kind==='loan'&&borrowed)return borrowed;
+  if(choice?.kind==='decline'||choice?.kind==='refund')return choice;
+  const chosenPlan=choice&&plans.find(plan=>plan.kind===choice.kind&&plan.date===choice.date);
+  if(chosenPlan||plans.length)return chosenPlan||plans.at(-1);
+  if(reservePurchase||loan)return purchase||borrowed;
   const refund=run.taxRefund;
   if(['save','spend'].includes(refund?.decision))return {kind:'refund',refund};
-  if(purchases.length)return {kind:'purchase',event:purchases[0]};
-  if(projection.loanBorrowed)return {kind:'loan',amount:projection.loanBorrowed};
-  const decline=run.events.find(event=>event.decision==='declined'&&event.offerId);
+  if(purchase)return purchase;
+  const decline=run.events.find(event=>event.decision==='declined'&&event.offerId&&event.couldBuy!==false);
   if(decline)return {kind:'decline',event:decline};
   return {kind:'example'};
  }
@@ -72,7 +108,7 @@
   return `<svg class="money-amulet" data-money-amulet="${state.id}" data-amulet-side="${state.id}" viewBox="0 0 48 48" width="48" height="48" ${decorative?'aria-hidden="true"':`role="img" aria-label="${label}"`}><path class="amulet-face" d="${shape}"/>${face}<path class="amulet-outline" d="${shape}"/><g class="amulet-glyph">${symbols}</g></svg>`;
  }
 
- const api={initial,atDate,yearMoment,mark};
+ const api={initial,atDate,progress,yearMoment,mark};
  if(typeof module!=='undefined')module.exports=api;
  root.MoneyAmulet=api;
 })(typeof window==='undefined'?globalThis:window);

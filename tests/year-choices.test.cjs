@@ -13,6 +13,30 @@ test('štyri ročné nákupy sú voľby, sedem ostáva podľa nastavenia a janu�
  assert.deepEqual(disciplined.events.filter(e=>e.decision).map(e=>e.id),run.events.filter(e=>e.decision).map(e=>e.id));
  assert.deepEqual(C.reset(run),original);
 });
+test('leto, november a december nahradia tri ponuky, cena a výsledok zodpovedajú odpovedi',()=>{
+ const b=B.budgetFor('ferko',1600,1000,50),run=C.prepare(B.scenario(b,4,71));
+ for(const [id,date,amount] of [['summer-boat','2027-07-18',200],['black-friday','2027-11-26',199],['christmas','2027-12-16',150]]){
+  const event=run.events.find(e=>e.scenarioId===id);
+  assert.equal(event.date,date);
+  const snapshot={date,checking:30000,reserve:0};
+  const item=C.offer(snapshot,run,event.id);
+  assert.equal(item.amount,amount);assert.ok(item.yes&&item.no);
+  for(const buy of [true,false]){
+   const updated=C.purchase(run,event.id,buy,snapshot);
+   const answer=updated.events.find(e=>e.id===event.id);
+   assert.equal(answer.offerId,id);assert.equal(answer.amount,buy?amount:0);
+  }
+ }
+});
+
+test('zotrvanie pri dovolenkovom pláne nedoplní tretiu voľbu k sporeniu',()=>{
+ const A=require('../money-amulet'),date='2027-07-18';
+ const events=['robot','phone','summer-boat'].map(offerId=>({date,offerId,decision:'declined',couldBuy:true}));
+ assert.equal(A.atDate(50,{events},date).id,'split');
+ events[2]={date,offerId:'summer-boat',decision:'bought',amount:200};
+ assert.equal(A.atDate(50,{events},date).id,'today');
+});
+
 test('ponuka sleduje účet, kúpa z rezervy je viditeľná a nedostatok kúpu nepovolí',()=>{
  assert.equal(C.offer({checking:120000,reserve:0}).amount,1200);
  assert.equal(C.offer({checking:60000,reserve:0}).amount,600);
@@ -68,13 +92,13 @@ test('nízka rezerva pri vysokých vkladoch na budúcnosť ponúkne dočasné pr
  assert.equal(before.futureFocusDate,snapshot.date);
  assert.equal(before.reserveMinimum,10000);
  assert.equal(C.timeline(before,run,1).at(-1).checkpoint.kind,'reserve-review');
- assert.equal(amulet.atDate(80,b,run,snapshot.date).id,'later');
+ assert.equal(amulet.atDate(80,run,snapshot.date).id,'later');
  const declined=C.reviewReserve(run,snapshot,false,before);
- assert.equal(amulet.atDate(80,b,declined,snapshot.date).id,'later');
+ assert.equal(amulet.atDate(80,declined,snapshot.date).id,'later');
  assert.equal(C.timeline(before,declined,1).at(-1).checkpoint,undefined);
  assert.deepEqual(Y.simulate(b,declined).ledger,before.ledger);
  const accepted=C.reviewReserve(run,snapshot,true,before);
- assert.equal(amulet.atDate(80,b,accepted,snapshot.date).id,'later');
+ assert.equal(amulet.atDate(80,accepted,snapshot.date).id,'later');
  const after=Y.simulate(b,accepted),march=after.days.find(d=>d.date==='2027-03-31');
  assert.deepEqual(after.ledger.filter(e=>e.date<=snapshot.date),before.ledger.filter(e=>e.date<=snapshot.date));
  assert.equal(march.reserve,300000);
@@ -112,10 +136,10 @@ test('plánované radosti a povinná oprava z rezervy nemenia odznak ani nevytvo
  const p=Y.simulate(b,run),amulet=require('../money-amulet');
  const purchases=p.ledger.filter(entry=>entry.purchase&&['outside','leisure','clothes'].includes(entry.categoryId));
  assert.ok(purchases.length>=3);
- for(const purchase of purchases)assert.equal(amulet.atDate(50,b,run,purchase.date).id,'split');
+ for(const purchase of purchases)assert.equal(amulet.atDate(50,run,purchase.date).id,'split');
  assert.ok(p.ledger.some(entry=>entry.date==='2027-04-29'&&entry.type==='reserveDraw'&&entry.amount>0));
- assert.equal(amulet.atDate(50,b,run,p.final.date).id,'split');
- assert.deepEqual(amulet.yearMoment(b,run,p,50),{kind:'example'});
+ assert.equal(amulet.atDate(50,run,p.final.date).id,'split');
+ assert.deepEqual(amulet.yearMoment(b,run,p),{kind:'example'});
 });
 
 test('v príbehu sa rozlišuje odmietnutý nákup a ponuka preskočená pri dokončení roka',()=>{
@@ -123,8 +147,8 @@ test('v príbehu sa rozlišuje odmietnutý nákup a ponuka preskočená pri doko
  const event={id:'pick',date:'2027-03-10',type:'choice',decision:'pending',amount:0};
  const run={year:2027,events:[event]},p=Y.simulate(b,run);
  const skipped=C.finish(run),declined=C.purchase(run,event.id,false,{date:event.date,checking:10000,reserve:10000});
- assert.deepEqual(amulet.yearMoment(b,skipped,p,50),{kind:'example'});
- assert.equal(amulet.yearMoment(b,declined,p,50).kind,'decline');
+ assert.deepEqual(amulet.yearMoment(b,skipped,p),{kind:'example'});
+ assert.equal(amulet.yearMoment(b,declined,p).kind,'decline');
 });
 
 test('preplatok sa pripíše raz a podľa zvolenej možnosti sa minie, odloží alebo zostane na účte',()=>{
@@ -148,19 +172,56 @@ test('preplatok sa pripíše raz a podľa zvolenej možnosti sa minie, odloží 
  assert.equal(C.reset(run).taxRefund,undefined);
 });
 
-test('tri dobrovoľné nákupy nemenia odznak a príbeh uprednostní nákup z rezervy',()=>{
- const amulet=require('../money-amulet'),b=require('../characters').budgetFor('ferko',1600,1000,50);
- const events=Array.from({length:3},(_,i)=>({id:'pick-'+i,date:`2027-0${i+2}-10`,type:'choice',amount:0,decision:'pending'}));
- let run=C.prepare({year:2027,events},{withTaxRefund:true});
- for(const event of events){
-  run=C.purchase(run,event.id,true,{date:event.date,checking:3000,reserve:10000});
-  assert.equal(amulet.atDate(50,b,run,event.date).id,'split');
+test('malé a automatické nákupy sú neutrálne, veľký dobrovoľný nákup posunie odznak hneď',()=>{
+ const A=require('../money-amulet'),date='2027-03-10';
+ const run={events:[{date,type:'life',amount:1200},{date,type:'deviation',amount:600}]};
+ for(const amount of [50,100,101,450]){
+  const event={date,decision:'bought',amount};
+  const played={...run,events:[...run.events,event,event,event]};
+  assert.equal(A.atDate(80,played,date).id,amount<=100?'later':'today');
+  assert.equal(A.atDate(80,{events:[event]},date).id,amount<=100?'later':'split');
  }
- assert.ok(run.events.every(event=>event.reserveDraw===2000&&event.amount===50));
- run=C.chooseTaxRefund(run,{date:'2027-04-12',checking:5000},'save');
- const projection=Y.simulate(b,run);
- assert.equal(amulet.atDate(50,b,run,projection.final.date).id,'split');
- assert.equal(amulet.yearMoment(b,run,projection,50).event.id,'pick-0');
+});
+
+test('pôžička posunie odznak hneď a povinný režim ani drobné nákupy neprerušia následné šetrenie',()=>{
+ const A=require('../money-amulet'),date='2027-04-12';
+ const run={rescue:{kind:'loan',date:'2027-02-01'},crisis:{date:'2027-02-28'},
+  taxRefund:{date,decision:'save',amount:5000},events:[
+   {date:'2027-05-01',offerId:'robot',decision:'declined'},
+   {date:'2027-05-02',decision:'bought',amount:100},
+   {date:'2027-05-03',offerId:'robot',decision:'declined',couldBuy:false},
+   {date:'2027-05-04',offerId:'shoes',decision:'declined'},
+   {date:'2027-05-05',offerId:'tv',decision:'declined'}]};
+ assert.equal(A.atDate(50,run,'2027-02-01').id,'today');
+ assert.equal(A.atDate(50,run,'2027-05-04').id,'today');
+ assert.equal(A.atDate(50,run,'2027-05-05').id,'split');
+});
+test('nákup s výslovnou úpravou mení mesačné sumy od ďalšieho mesiaca a ráta sa ako jedna voľba',()=>{
+ const amulet=require('../money-amulet'),characters=require('../characters');
+ const event={id:'offer',date:'2027-05-10',type:'choice',amount:0,decision:'pending'};
+ const snapshot={date:event.date,checking:70000,reserve:100000};
+ for(const [share,before,nextShare] of [[40,'split',30],[50,'split',30],[70,'later',60]]){
+  const b=characters.budgetFor('ferko',1600,1000,share);
+  const run={year:2027,events:[event],rescue:{kind:'loan',date:'2027-03-20',principal:300,total:33000,payment:2750,term:12}};
+  const planned=C.moreForJoy(b,run,event.date);
+  assert.equal(planned.share,nextShare);
+  const chosen=C.purchase(run,event.id,true,snapshot,b);
+  assert.equal(chosen.rescue,run.rescue);
+  assert.equal(amulet.atDate(share,chosen,'2027-05-09').id,share===70?'split':'today');
+  assert.equal(amulet.atDate(share,chosen,event.date).id,'today');
+  assert.equal(Y.monthlyBudget(b,chosen,'2027-05-31'),b);
+  const next=Y.monthlyBudget(b,chosen,'2027-06-01');
+  assert.equal(Y.monthlyJoy(next),Y.monthlyJoy(b)+planned.extraJoy);
+  assert.equal(Y.totals(next).saving,planned.saving);
+  assert.equal(Y.totals(next).left,Y.totals(b).left);
+  const result=Y.simulate(b,chosen);
+  const joyForMonth=month=>result.ledger.filter(entry=>entry.date.startsWith(month)&&entry.type==='daily'&&['outside','leisure','clothes'].includes(entry.categoryId)).reduce((sum,entry)=>sum-entry.amount,0);
+  assert.equal(joyForMonth('2027-05'),Y.monthlyJoy(b));
+  assert.equal(joyForMonth('2027-06'),Y.monthlyJoy(next));
+  assert.equal(amulet.yearMoment(b,chosen,result).kind,'spending-plan');
+  assert.equal(C.reset(chosen).spendingPlan,undefined);
+  assert.equal(C.moreForJoy(b,run,'2027-12-01'),null);
+ }
 });
 
 test('presmerovanie mení iba ďalšie vklady a limit šiestich mesiacov presúva iba nové peniaze',()=>{
