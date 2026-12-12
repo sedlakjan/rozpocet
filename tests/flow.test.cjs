@@ -731,3 +731,29 @@ test('odmietnutá pôžička sa vo vyhodnotení nezobrazí',()=>{
  h.click('retry');h.click('character-start');h.click('skip');h.click('rest');h.click('skip');h.click('results');
  assert.doesNotMatch(html(),/loan-offer-note/);
 });
+
+test('výber postavy uvádza voľné peniaze a plán reaguje na poistenie',()=>{
+ const h=harness(),home=h.node('#journey').innerHTML;
+ assert.match(home,/room-left[^]*460\s*€[^]*680\s*€[^]*1\s*480\s*€/);
+ h.click('choose-character',{character:'jozko'});
+ assert.match(h.node('#split-explanation').textContent,/460\s*€[^]*230\s*€/);
+ h.input({dataset:{characterField:'insurance'},checked:true});
+ assert.match(h.node('#split-explanation').textContent,/410\s*€[^]*205\s*€/);
+ h.input({dataset:{characterField:'future'},value:'0'});
+ assert.equal(h.node('#character-goalShare').disabled,true);
+ assert.match(h.node('#split-explanation').textContent,/410\s*€[^]*410\s*€/);
+});
+test('piata karta, myšlienka postavy a účtenka nemenia priebeh hry',()=>{
+ const h=harness(),screen=()=>h.node('#journey').innerHTML;
+ for(let i=0;i<4;i++)h.click('deal-sample');
+ assert.match(h.node('#sample-slot').innerHTML,/TAJNÁ KARTA/);
+ h.click('deal-sample');assert.match(h.node('#sample-slot').innerHTML,/Lístok na koncert/);
+ h.click('choose-character',{character:'ferko'});
+ h.click('say-hi');assert.ok(h.node('.aside-note').textContent);
+ h.click('say-hi');assert.equal(h.node('.aside-note').textContent,'');
+ h.click('character-start');for(let i=0;i<3;i++)h.click('reveal');
+ h.click('skip');assert.match(screen(),/data-action="scan-code"/);
+ h.click('rest');h.click('skip');h.click('results');
+ assert.doesNotMatch(screen(),/replay-month|replay-stop/);
+ assert.match(screen(),/data-balance-trend="reserve"/);
+});
